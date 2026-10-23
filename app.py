@@ -208,16 +208,69 @@ def _send_mobile_alert(message: str) -> dict:
     }
 
 
+def _admin_email() -> str:
+    return os.getenv("ADMIN_EMAIL") or os.getenv("SHOP_ADMIN_EMAIL", "")
+
+
+def _compose_booking_admin_message(doc_data: dict, booking_data: dict) -> str:
+    lines = [
+        "FeastOn Stay Booking Details",
+        f"Submitted (UTC): {datetime.now(timezone.utc).strftime('%d %b %Y %H:%M')}",
+        "",
+        f"Primary guest: {doc_data['primary_name']}",
+        f"Second guest: {doc_data['second_name'] or '-'}",
+        f"Email: {doc_data['contact_email'] or '-'}",
+        f"Mobile: {doc_data['contact_mobile'] or '-'}",
+        f"Preferred notification: {doc_data['notification_method']}",
+        "",
+        f"Stay: {booking_data['days']} day(s), group: {booking_data['group_type']}",
+        (
+            f"Guests: {booking_data['people']} (adults {booking_data['adults']}, "
+            f"children {booking_data['children']}, infants {booking_data['infants']})"
+        ),
+        "",
+    ]
+    if doc_data["resident_status"] == "outside_india":
+        lines += [
+            "Residency: International",
+            f"Passport (primary): {doc_data['primary_passport']}",
+            f"Passport (second): {doc_data['second_passport'] or '-'}",
+            f"Visa: {doc_data['visa_details']}",
+            f"Return travel: {doc_data['return_travel_details']}",
+        ]
+    else:
+        lines += [
+            "Residency: India",
+            f"Aadhaar (primary): {doc_data['primary_aadhaar']}",
+            f"Aadhaar (second): {doc_data['second_aadhaar'] or '-'}",
+        ]
+    return "\n".join(lines)
+
+
 def _dispatch_notification(doc_data: dict, booking_data: dict) -> dict:
     message = (
         "New FeastOn booking request: "
         f"{booking_data['days']} day(s), {booking_data['people']} guest(s), "
         f"group={booking_data['group_type']}, primary={doc_data['primary_name']}."
     )
+    admin_email = _admin_email()
+    if admin_email:
+        _send_email_alert(
+            subject=f"New FeastOn booking - {doc_data['primary_name']} ({booking_data['days']} days)",
+            body=_compose_booking_admin_message(doc_data, booking_data),
+            destination=admin_email,
+        )
     if doc_data["notification_method"] == "email":
         return _send_email_alert(
-            subject="FeastOn booking document submission",
-            body=message,
+            subject="FeastOn booking request received",
+            body=(
+                f"Dear {doc_data['primary_name']},\n\n"
+                "Thank you for choosing FeastOn Homestay. We have received your booking request:\n"
+                f"- Stay: {booking_data['days']} day(s)\n"
+                f"- Guests: {booking_data['people']}\n\n"
+                "Our team will contact you shortly to confirm. Please bring original ID documents "
+                "for all guests at check-in.\n\nFeastOn Homestay, Tripunithura"
+            ),
             destination=doc_data["contact_email"],
         )
     return _send_mobile_alert(message)
@@ -338,7 +391,7 @@ def _dispatch_shop_notifications(order_data: dict) -> dict:
         destination=order_data["customer_email"],
     )
 
-    admin_email = os.getenv("SHOP_ADMIN_EMAIL") or os.getenv("ADMIN_EMAIL", "")
+    admin_email = _admin_email()
     if admin_email:
         admin_result = _send_email_alert(
             subject="FeastOn shop order received",
