@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from io import BytesIO
 from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
@@ -34,15 +35,26 @@ def read_rows(path: Path) -> list[dict]:
         workbook.close()
 
 
-def write_rows(path: Path, headers: list[str], rows: list[dict], sheet_title: str = "Sheet1") -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+def _build_workbook(headers: list[str], rows: list[dict], sheet_title: str) -> Workbook:
     workbook = Workbook()
     sheet = workbook.active
-    sheet.title = sheet_title
+    sheet.title = sheet_title[:31]
     sheet.append(headers)
     for row in rows:
         sheet.append([_to_cell(row.get(header, "")) for header in headers])
-    workbook.save(path)
+    return workbook
+
+
+def write_rows(path: Path, headers: list[str], rows: list[dict], sheet_title: str = "Sheet1") -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _build_workbook(headers, rows, sheet_title).save(path)
+
+
+def to_xlsx_bytes(headers: list[str], rows: list[dict], sheet_title: str = "Sheet1") -> BytesIO:
+    buffer = BytesIO()
+    _build_workbook(headers, rows, sheet_title).save(buffer)
+    buffer.seek(0)
+    return buffer
 
 
 def append_row(path: Path, headers: list[str], row: dict, sheet_title: str = "Sheet1") -> None:

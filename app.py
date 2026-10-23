@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import smtplib
@@ -11,27 +12,44 @@ from urllib import request as urlrequest
 from urllib.error import URLError
 from uuid import uuid4
 
-from flask import Flask, redirect, render_template, request, send_from_directory, session, url_for
+from flask import Flask, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from werkzeug.utils import secure_filename
 
 from feaston.booking import BookingRequest, BookingDecision, evaluate_booking
-from feaston.excel_store import append_row, read_rows, write_rows
-from feaston.shop import Product, build_cart_items, delivery_charge, find_product, load_products, save_products, subtotal_from_cart_items
+from feaston.excel_store import to_xlsx_bytes
+from feaston.shop import Product, build_cart_items, delivery_charge, find_product, product_to_dict, products_from_rows, subtotal_from_cart_items
+from feaston.storage import TABLE_COLUMNS, ExcelStorage, GoogleSheetsStorage
 
 BASE_DIR = Path(__file__).resolve().parent
 DOCUMENTS_DIR = Path(os.getenv("FEASTON_DOCUMENTS_DIR") or (BASE_DIR / "documents"))
-PRODUCT_STORE = DOCUMENTS_DIR / "products.xlsx"
-ROOM_PHOTO_STORE = DOCUMENTS_DIR / "room_photos.xlsx"
-BOOKING_STORE = DOCUMENTS_DIR / "bookings.xlsx"
-SHOP_ORDER_STORE = DOCUMENTS_DIR / "shop_orders.xlsx"
 IMAGE_DIR = DOCUMENTS_DIR / "images"
 ROOM_UPLOAD_DIR = IMAGE_DIR / "rooms"
 PRODUCT_UPLOAD_DIR = IMAGE_DIR / "products"
 ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
-READ_ONLY = os.getenv("FEASTON_READ_ONLY", "1" if os.getenv("VERCEL") else "0") == "1"
+FILES_WRITABLE = os.getenv("FEASTON_READ_ONLY", "1" if os.getenv("VERCEL") else "0") != "1"
+
+
+def _build_storage() -> ExcelStorage | GoogleSheetsStorage:
+    excel = ExcelStorage(DOCUMENTS_DIR)
+    sheet_id = os.getenv("GOOGLE_SHEET_ID", "").strip()
+    credentials_json = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
+    if sheet_id and credentials_json:
+        try:
+            return GoogleSheetsStorage(sheet_id, json.loads(credentials_json), seed=excel)
+        except json.JSONDecodeError:
+            logging.error("GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON; using Excel files instead.")
+    return excel
+
+
+STORAGE = _build_storage()
+DATA_WRITABLE = FILES_WRITABLE or isinstance(STORAGE, GoogleSheetsStorage)
 READ_ONLY_MESSAGE = (
-    "This live site is read-only. Add photos/products by updating the Excel files and images "
-    "in the documents/ folder locally, then commit and redeploy."
+    "This live site cannot save data. Configure GOOGLE_SHEET_ID and GOOGLE_SERVICE_ACCOUNT_JSON in Vercel "
+    "to store bookings, orders and products in Google Sheets."
+)
+IMAGE_UPLOAD_MESSAGE = (
+    "Image uploads are not possible on the live site. Add images to documents/images/ locally, "
+    "then commit and redeploy."
 )
 ADMIN_TABS = {
     "bookings": "Stay Bookings",
@@ -39,23 +57,12 @@ ADMIN_TABS = {
     "photos": "Room Photos",
     "products": "Products",
 }
-EXPORTABLE_STORES = {
-    "bookings": BOOKING_STORE,
-    "orders": SHOP_ORDER_STORE,
-    "products": PRODUCT_STORE,
-    "photos": ROOM_PHOTO_STORE,
+EXPORT_TABLES = {
+    "bookings": "bookings",
+    "orders": "shop_orders",
+    "products": "products",
+    "photos": "room_photos",
 }
-ROOM_PHOTO_COLUMNS = ["id", "caption", "image_path", "uploaded_at_utc"]
-BOOKING_COLUMNS = [
-    "submitted_at_utc", "days", "people", "group_type", "adults", "children", "infants",
-    "resident_status", "primary_name", "second_name", "notification_method", "contact_email",
-    "contact_mobile", "primary_aadhaar", "second_aadhaar", "primary_passport", "second_passport",
-    "visa_details", "return_travel_details", "notification_status", "notification_detail",
-]
-SHOP_ORDER_COLUMNS = [
-    "submitted_at_utc", "customer_name", "customer_email", "customer_mobile", "fulfillment_type",
-    "distance_km", "items", "subtotal", "delivery_charge", "total", "delivery_eta_text", "notifications",
-]
 
 
 def _parse_int(value: str | None, default: int = 0) -> int:
@@ -77,30 +84,31 @@ def _clean(value: str | None) -> str:
 
 
 def _ensure_runtime_dirs() -> None:
-    if READ_ONLY:
+    if not FILES_WRITABLE:
         return
     ROOM_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     PRODUCT_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    if not PRODUCT_STORE.exists():
-        save_products(PRODUCT_STORE, load_products(PRODUCT_STORE))
-    if not ROOM_PHOTO_STORE.exists():
-        write_rows(ROOM_PHOTO_STORE, ROOM_PHOTO_COLUMNS, [], "RoomPhotos")
+    if isinstance(STORAGE, ExcelStorage):
+        if not STORAGE.exists("products"):
+            _save_products(products_from_rows([]))
+        if not STORAGE.exists("room_photos"):
+            _save_room_photos([])
 
 
 def _load_products() -> list[Product]:
-    return load_products(PRODUCT_STORE)
+    return products_from_rows(STORAGE.read_rows("products"))
 
 
 def _save_products(products: list[Product]) -> None:
-    save_products(PRODUCT_STORE, products)
+    STORAGE.write_rows("products", [product_to_dict(product) for product in products])
 
 
 def _load_room_photos() -> list[dict]:
-    return [row for row in read_rows(ROOM_PHOTO_STORE) if row.get("image_path")]
+    return [row for row in STORAGE.read_rows("room_photos") if row.get("image_path")]
 
 
 def _save_room_photos(photos: list[dict]) -> None:
-    write_rows(ROOM_PHOTO_STORE, ROOM_PHOTO_COLUMNS, photos, "RoomPhotos")
+    STORAGE.write_rows("room_photos", photos)
 
 
 def _is_allowed_image(filename: str) -> bool:
@@ -128,25 +136,32 @@ def _slugify(text: str) -> str:
     return cleaned or f"product-{uuid4().hex[:6]}"
 
 
-def _save_submission(payload: dict) -> None:
-    if READ_ONLY:
+def _append_record(table: str, row: dict) -> None:
+    if not DATA_WRITABLE:
         return
+    try:
+        STORAGE.append_row(table, row)
+    except Exception:
+        logging.exception("Failed to save %s record to %s", table, STORAGE.label)
+
+
+def _save_submission(payload: dict) -> None:
     notification = payload.get("notification", {})
-    row = {
-        "submitted_at_utc": payload["submitted_at_utc"],
-        **payload["booking"],
-        **payload["documents"],
-        "notification_status": notification.get("status", ""),
-        "notification_detail": notification.get("detail", ""),
-    }
-    append_row(BOOKING_STORE, BOOKING_COLUMNS, row, "Bookings")
+    _append_record(
+        "bookings",
+        {
+            "submitted_at_utc": payload["submitted_at_utc"],
+            **payload["booking"],
+            **payload["documents"],
+            "notification_status": notification.get("status", ""),
+            "notification_detail": notification.get("detail", ""),
+        },
+    )
 
 
 def _save_shop_order(payload: dict) -> None:
-    if READ_ONLY:
-        return
-    row = {**payload, "items": "; ".join(f"{i['name']} x{i['quantity']}" for i in payload["cart_items"])}
-    append_row(SHOP_ORDER_STORE, SHOP_ORDER_COLUMNS, row, "Orders")
+    items = "; ".join(f"{i['name']} x{i['quantity']}" for i in payload["cart_items"])
+    _append_record("shop_orders", {**payload, "items": items})
 
 
 def _send_email_alert(subject: str, body: str, destination: str) -> dict:
@@ -431,16 +446,22 @@ def create_app() -> Flask:
 
     @app.context_processor
     def inject_storage_mode():
-        return {"read_only": READ_ONLY, "read_only_message": READ_ONLY_MESSAGE}
+        return {
+            "data_writable": DATA_WRITABLE,
+            "files_writable": FILES_WRITABLE,
+            "storage_label": STORAGE.label,
+            "read_only_message": READ_ONLY_MESSAGE,
+            "image_upload_message": IMAGE_UPLOAD_MESSAGE,
+        }
 
     @app.route("/media/<path:filename>")
     def media(filename: str):
         return send_from_directory(IMAGE_DIR, filename)
 
-    def _reject_if_read_only():
-        if READ_ONLY:
-            session["admin_errors"] = [READ_ONLY_MESSAGE]
-            return redirect(url_for("admin_dashboard"))
+    def _reject_unless_writable(tab: str, *, needs_files: bool):
+        if not DATA_WRITABLE or (needs_files and not FILES_WRITABLE):
+            session["admin_errors"] = [READ_ONLY_MESSAGE if not DATA_WRITABLE else IMAGE_UPLOAD_MESSAGE]
+            return redirect(url_for("admin_dashboard", tab=tab))
         return None
 
     @app.route("/", methods=["GET", "POST"])
@@ -654,8 +675,8 @@ def create_app() -> Flask:
             admin_user=session.get("admin_user", "admin"),
             active_tab=active_tab,
             tabs=ADMIN_TABS,
-            bookings=list(reversed(read_rows(BOOKING_STORE))),
-            shop_orders=list(reversed(read_rows(SHOP_ORDER_STORE))),
+            bookings=list(reversed(STORAGE.read_rows("bookings"))),
+            shop_orders=list(reversed(STORAGE.read_rows("shop_orders"))),
             products=_load_products(),
             room_photos=_load_room_photos(),
             notice=session.pop("admin_notice", ""),
@@ -666,17 +687,18 @@ def create_app() -> Flask:
     def admin_export(name: str):
         if not _is_admin_authenticated():
             return redirect(url_for("admin_login"))
-        store = EXPORTABLE_STORES.get(name)
-        if store is None or not store.exists():
-            session["admin_errors"] = [f"No {name} Excel file exists yet."]
+        table = EXPORT_TABLES.get(name)
+        if table is None:
             return redirect(url_for("admin_dashboard"))
-        return send_from_directory(store.parent, store.name, as_attachment=True)
+        workbook = to_xlsx_bytes(TABLE_COLUMNS[table], STORAGE.read_rows(table), table)
+        stamp = datetime.now().strftime("%Y%m%d")
+        return send_file(workbook, as_attachment=True, download_name=f"feaston_{table}_{stamp}.xlsx")
 
     @app.route("/admin/room-photo", methods=["POST"])
     def admin_add_room_photo():
         if not _is_admin_authenticated():
             return redirect(url_for("admin_login"))
-        if (blocked := _reject_if_read_only()) is not None:
+        if (blocked := _reject_unless_writable("photos", needs_files=True)) is not None:
             return blocked
 
         caption = _clean(request.form.get("caption"))
@@ -705,7 +727,7 @@ def create_app() -> Flask:
     def admin_add_product():
         if not _is_admin_authenticated():
             return redirect(url_for("admin_login"))
-        if (blocked := _reject_if_read_only()) is not None:
+        if (blocked := _reject_unless_writable("products", needs_files=False)) is not None:
             return blocked
 
         name = _clean(request.form.get("name"))
@@ -724,7 +746,9 @@ def create_app() -> Flask:
 
         image_path = ""
         image_file = request.files.get("photo")
-        if image_file and image_file.filename:
+        if image_file and image_file.filename and not FILES_WRITABLE:
+            errors.append(IMAGE_UPLOAD_MESSAGE + " Add the product without a photo for now.")
+        elif image_file and image_file.filename:
             try:
                 image_path = _save_uploaded_image(image_file, PRODUCT_UPLOAD_DIR, "product")
             except ValueError as exc:
@@ -755,7 +779,7 @@ def create_app() -> Flask:
     def admin_update_product_photo(product_id: str):
         if not _is_admin_authenticated():
             return redirect(url_for("admin_login"))
-        if (blocked := _reject_if_read_only()) is not None:
+        if (blocked := _reject_unless_writable("products", needs_files=True)) is not None:
             return blocked
 
         photo = request.files.get("photo")

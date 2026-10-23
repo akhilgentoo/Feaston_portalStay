@@ -37,10 +37,19 @@ All data lives in the `documents/` folder:
 - `documents/images/rooms/`, `documents/images/products/` - image files
 - `documents/bookings.xlsx`, `documents/shop_orders.xlsx` - created locally on first booking/order (git-ignored, contain guest ID data)
 
-On Vercel (`VERCEL` env set) the app runs **read-only**: it reads the committed Excel files and images,
-but admin uploads are disabled and bookings/orders are not saved (email/SMS notifications still go out).
-To update the live site, run the app locally, use the admin dashboard (or edit the Excel files directly),
-then commit `documents/` and redeploy. Override with `FEASTON_READ_ONLY=0|1` or `FEASTON_DOCUMENTS_DIR`.
+### Google Sheets (live site on Vercel)
+
+Vercel cannot write files, so on the live site data is stored in a Google Sheet instead
+(one tab each: `products`, `room_photos`, `bookings`, `shop_orders`; missing tabs are created and
+seeded from the Excel files automatically). Set these Vercel environment variables:
+
+- `GOOGLE_SHEET_ID` - the long ID in the sheet URL: `docs.google.com/spreadsheets/d/<ID>/edit`
+- `GOOGLE_SERVICE_ACCOUNT_JSON` - full contents of the service account key JSON file
+
+Share the Google Sheet with the service account's `client_email` as **Editor**.
+Without these variables the app uses the Excel files; on Vercel that means bookings/orders are not saved.
+Image uploads always need a writable disk: on Vercel, add images to `documents/images/` locally, commit and redeploy.
+Override with `FEASTON_READ_ONLY=0|1` or `FEASTON_DOCUMENTS_DIR`.
 
 ## Optional notification setup
 

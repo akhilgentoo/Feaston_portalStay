@@ -83,7 +83,7 @@ def product_from_dict(payload: dict) -> Product:
         id=str(payload.get("id", "")).strip(),
         name=str(payload.get("name", "")).strip(),
         category=str(payload.get("category", "Spices")).strip() or "Spices",
-        unit_price=int(payload.get("unit_price", 0)),
+        unit_price=int(float(payload.get("unit_price") or 0)),
         unit_label=str(payload.get("unit_label", "1 unit")).strip() or "1 unit",
         description=str(payload.get("description", "")).strip(),
         image_path=str(payload.get("image_path", "")).strip(),
@@ -98,8 +98,12 @@ def save_products(store_path: Path, products: list[Product]) -> None:
 
 
 def load_products(store_path: Path) -> list[Product]:
+    return products_from_rows(read_rows(store_path))
+
+
+def products_from_rows(rows: list[dict]) -> list[Product]:
     products: list[Product] = []
-    for row in read_rows(store_path):
+    for row in rows:
         try:
             product = product_from_dict(row)
         except (TypeError, ValueError):

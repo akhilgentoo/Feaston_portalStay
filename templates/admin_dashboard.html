@@ -36,12 +36,16 @@
         {% endfor %}
       </nav>
 
-      {% if read_only %}
+      <p class="helper">Data storage: <strong>{{ storage_label }}</strong></p>
+
+      {% if not data_writable %}
         <div class="feedback error">
           <p>{{ read_only_message }}</p>
-          {% if active_tab in ['bookings', 'orders'] %}
-            <p>New bookings and orders on the live site are not saved here; they are only sent by email/SMS notification.</p>
-          {% endif %}
+          <p>New bookings and orders on the live site are not saved; they are only sent by email/SMS notification.</p>
+        </div>
+      {% elif not files_writable and active_tab in ['photos', 'products'] %}
+        <div class="feedback error">
+          <p>{{ image_upload_message }}</p>
         </div>
       {% endif %}
 
