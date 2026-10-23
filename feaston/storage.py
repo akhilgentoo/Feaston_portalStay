@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import time
 from pathlib import Path
+from urllib import request as urlrequest
 
 from feaston.excel_store import _to_cell, append_row, read_rows, write_rows
 
@@ -47,66 +50,67 @@ class ExcelStorage:
         append_row(self.path(table), TABLE_COLUMNS[table], row, table)
 
 
+def _http_post_json(url: str, payload: dict, timeout: float = 20) -> dict:
+    req = urlrequest.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urlrequest.urlopen(req, timeout=timeout) as response:  # noqa: S310 - fixed configured URL
+        return json.loads(response.read().decode("utf-8"))
+
+
 class GoogleSheetsStorage:
-    """Each table is a tab in one spreadsheet. Missing tabs are created and seeded from the bundled Excel files."""
+    """Google Sheet accessed through an Apps Script web app (google_apps_script/Code.gs); no Google Cloud needed.
+
+    Each table is a tab. Missing tabs are created and seeded from the bundled Excel files.
+    Catalog reads (products, room photos) are cached briefly because each call takes ~1s.
+    """
 
     label = "Google Sheets"
+    CACHED_TABLES = {"products", "room_photos"}
 
-    def __init__(self, sheet_id: str, credentials_info: dict, seed: ExcelStorage):
-        self.sheet_id = sheet_id
-        self.credentials_info = credentials_info
+    def __init__(self, script_url: str, token: str, seed: ExcelStorage, cache_seconds: float = 60, transport=None):
+        self.script_url = script_url
+        self.token = token
         self.seed = seed
-        self._spreadsheet = None
-        self._worksheets: dict = {}
+        self.cache_seconds = cache_seconds
+        self._transport = transport or _http_post_json
+        self._cache: dict[str, tuple[float, list[dict]]] = {}
 
-    def _open(self):
-        if self._spreadsheet is None:
-            import gspread
-
-            client = gspread.service_account_from_dict(self.credentials_info)
-            self._spreadsheet = client.open_by_key(self.sheet_id)
-        return self._spreadsheet
-
-    def _worksheet(self, table: str):
-        if table in self._worksheets:
-            return self._worksheets[table]
-        import gspread
-
-        spreadsheet = self._open()
-        try:
-            worksheet = spreadsheet.worksheet(table)
-        except gspread.WorksheetNotFound:
-            headers = TABLE_COLUMNS[table]
-            worksheet = spreadsheet.add_worksheet(title=table, rows=1000, cols=max(len(headers), 26))
-            seed_rows = self.seed.read_rows(table)
-            worksheet.update(
-                values=[headers] + [[_to_cell(r.get(h, "")) for h in headers] for r in seed_rows],
-                range_name="A1",
-            )
-        self._worksheets[table] = worksheet
-        return worksheet
+    def _call(self, action: str, table: str, **extra) -> dict:
+        result = self._transport(self.script_url, {"token": self.token, "action": action, "table": table, **extra})
+        if not result.get("ok"):
+            raise RuntimeError(f"Google Sheets {action} {table} failed: {result.get('error', 'unknown error')}")
+        return result
 
     def exists(self, table: str) -> bool:
         return True
 
     def read_rows(self, table: str) -> list[dict]:
+        cached = self._cache.get(table)
+        if cached and time.monotonic() - cached[0] < self.cache_seconds:
+            return cached[1]
         try:
-            return self._worksheet(table).get_all_records(numericise_ignore=["all"], default_blank="")
+            result = self._call("read", table)
+            rows = result.get("rows", [])
+            if result.get("missing"):
+                rows = self.seed.read_rows(table)
+                self.write_rows(table, rows)
         except Exception:
             log.exception("Google Sheets read failed for %s; falling back to bundled Excel", table)
             return self.seed.read_rows(table)
+        if table in self.CACHED_TABLES:
+            self._cache[table] = (time.monotonic(), rows)
+        return rows
 
     def write_rows(self, table: str, rows: list[dict]) -> None:
         headers = TABLE_COLUMNS[table]
-        worksheet = self._worksheet(table)
-        worksheet.clear()
-        worksheet.update(values=[headers] + [[_to_cell(r.get(h, "")) for h in headers] for r in rows], range_name="A1")
+        self._cache.pop(table, None)
+        self._call("write", table, headers=headers, rows=[{h: _to_cell(r.get(h, "")) for h in headers} for r in rows])
 
     def append_row(self, table: str, row: dict) -> None:
-        worksheet = self._worksheet(table)
-        headers = worksheet.row_values(1) or TABLE_COLUMNS[table]
-        worksheet.append_row(
-            [_to_cell(row.get(h, "")) for h in headers],
-            insert_data_option="INSERT_ROWS",
-            table_range="A1",
-        )
+        headers = TABLE_COLUMNS[table]
+        self._cache.pop(table, None)
+        self._call("append", table, headers=headers, row={h: _to_cell(row.get(h, "")) for h in headers})

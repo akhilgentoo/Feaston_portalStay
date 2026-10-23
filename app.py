@@ -31,20 +31,17 @@ FILES_WRITABLE = os.getenv("FEASTON_READ_ONLY", "1" if os.getenv("VERCEL") else 
 
 def _build_storage() -> ExcelStorage | GoogleSheetsStorage:
     excel = ExcelStorage(DOCUMENTS_DIR)
-    sheet_id = os.getenv("GOOGLE_SHEET_ID", "").strip()
-    credentials_json = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
-    if sheet_id and credentials_json:
-        try:
-            return GoogleSheetsStorage(sheet_id, json.loads(credentials_json), seed=excel)
-        except json.JSONDecodeError:
-            logging.error("GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON; using Excel files instead.")
+    script_url = os.getenv("GOOGLE_SCRIPT_URL", "").strip()
+    token = os.getenv("GOOGLE_SCRIPT_TOKEN", "").strip()
+    if script_url and token:
+        return GoogleSheetsStorage(script_url, token, seed=excel)
     return excel
 
 
 STORAGE = _build_storage()
 DATA_WRITABLE = FILES_WRITABLE or isinstance(STORAGE, GoogleSheetsStorage)
 READ_ONLY_MESSAGE = (
-    "This live site cannot save data. Configure GOOGLE_SHEET_ID and GOOGLE_SERVICE_ACCOUNT_JSON in Vercel "
+    "This live site cannot save data. Configure GOOGLE_SCRIPT_URL and GOOGLE_SCRIPT_TOKEN in Vercel "
     "to store bookings, orders and products in Google Sheets."
 )
 IMAGE_UPLOAD_MESSAGE = (

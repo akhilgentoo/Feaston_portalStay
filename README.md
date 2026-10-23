@@ -41,12 +41,14 @@ All data lives in the `documents/` folder:
 
 Vercel cannot write files, so on the live site data is stored in a Google Sheet instead
 (one tab each: `products`, `room_photos`, `bookings`, `shop_orders`; missing tabs are created and
-seeded from the Excel files automatically). Set these Vercel environment variables:
+seeded from the Excel files automatically). No Google Cloud project is needed:
 
-- `GOOGLE_SHEET_ID` - the long ID in the sheet URL: `docs.google.com/spreadsheets/d/<ID>/edit`
-- `GOOGLE_SERVICE_ACCOUNT_JSON` - full contents of the service account key JSON file
+1. Create a Google Sheet, open **Extensions -> Apps Script**, paste `google_apps_script/Code.gs`,
+   and replace `CHANGE_ME_TO_A_LONG_RANDOM_SECRET` with your own long secret.
+2. **Deploy -> New deployment -> Web app**, Execute as **Me**, Who has access **Anyone**; authorize and copy the web app URL.
+3. In Vercel set `GOOGLE_SCRIPT_URL` (the web app URL) and `GOOGLE_SCRIPT_TOKEN` (the same secret), then redeploy.
 
-Share the Google Sheet with the service account's `client_email` as **Editor**.
+After editing `Code.gs` later, use **Deploy -> Manage deployments -> Edit -> New version** so the URL stays the same.
 Without these variables the app uses the Excel files; on Vercel that means bookings/orders are not saved.
 Image uploads always need a writable disk: on Vercel, add images to `documents/images/` locally, commit and redeploy.
 Override with `FEASTON_READ_ONLY=0|1` or `FEASTON_DOCUMENTS_DIR`.
