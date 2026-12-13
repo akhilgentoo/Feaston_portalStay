@@ -23,8 +23,9 @@ TABLE_COLUMNS: dict[str, list[str]] = {
         "visa_details", "return_travel_details", "notification_status", "notification_detail",
     ],
     "shop_orders": [
-        "submitted_at_utc", "customer_name", "customer_email", "customer_mobile", "fulfillment_type",
-        "distance_km", "items", "subtotal", "delivery_charge", "total", "delivery_eta_text", "notifications",
+        "submitted_at_utc", "customer_name", "customer_email", "customer_mobile", "customer_address",
+        "fulfillment_type", "distance_km", "items", "subtotal", "delivery_charge", "total",
+        "delivery_eta_text", "notifications",
     ],
 }
 
