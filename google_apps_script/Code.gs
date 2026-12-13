@@ -52,6 +52,22 @@ function doPost(e) {
       return reply({ ok: true });
     }
 
+    if (req.action === 'update_cell') {
+      // Update a single cell by row index (0-based data row) and column name.
+      if (!sheet) return reply({ ok: false, error: 'sheet not found' });
+      const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0];
+      const colIndex = headers.indexOf(req.col);
+      if (colIndex === -1) {
+        // Column doesn't exist yet — add it
+        const newColIndex = headers.length + 1;
+        sheet.getRange(1, newColIndex).setNumberFormat('@').setValue(req.col);
+        sheet.getRange(req.row + 2, newColIndex).setNumberFormat('@').setValue(String(req.value));
+      } else {
+        sheet.getRange(req.row + 2, colIndex + 1).setNumberFormat('@').setValue(String(req.value));
+      }
+      return reply({ ok: true });
+    }
+
     if (req.action === 'append') {
       let headers = sheet.getLastRow() > 0
         ? sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]

@@ -761,11 +761,8 @@ def create_app() -> Flask:
         new_status = _clean(request.form.get("booking_status", ""))
         if new_status not in BOOKING_STATUSES:
             return redirect(url_for("admin_dashboard", tab="bookings"))
-        rows = STORAGE.read_rows("bookings")
-        if 0 <= row_index < len(rows):
-            rows[row_index]["booking_status"] = new_status
-            STORAGE.write_rows("bookings", rows)
-            session["admin_notice"] = f"Booking marked as {new_status.replace('_', ' ')}."
+        STORAGE.update_cell("bookings", row_index, "booking_status", new_status)
+        session["admin_notice"] = f"Booking marked as {new_status.replace('_', ' ')}."
         return redirect(url_for("admin_dashboard", tab="bookings"))
 
     @app.route("/admin/update-order-status/<int:row_index>", methods=["POST"])
@@ -775,11 +772,8 @@ def create_app() -> Flask:
         new_status = _clean(request.form.get("order_status", ""))
         if new_status not in ORDER_STATUSES:
             return redirect(url_for("admin_dashboard", tab="orders"))
-        rows = STORAGE.read_rows("shop_orders")
-        if 0 <= row_index < len(rows):
-            rows[row_index]["order_status"] = new_status
-            STORAGE.write_rows("shop_orders", rows)
-            session["admin_notice"] = f"Order marked as {new_status.replace('_', ' ')}."
+        STORAGE.update_cell("shop_orders", row_index, "order_status", new_status)
+        session["admin_notice"] = f"Order marked as {new_status.replace('_', ' ')}."
         return redirect(url_for("admin_dashboard", tab="orders"))
 
     @app.route("/admin/room-photo", methods=["POST"])

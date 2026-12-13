@@ -52,6 +52,16 @@ class ExcelStorage:
     def append_row(self, table: str, row: dict) -> None:
         append_row(self.path(table), TABLE_COLUMNS[table], row, table)
 
+    def update_cell(self, table: str, row_index: int, col: str, value: str) -> None:
+        rows = read_rows(self.path(table))
+        if 0 <= row_index < len(rows):
+            rows[row_index][col] = value
+            # Merge all known columns including any new ones
+            all_cols = list(TABLE_COLUMNS[table])
+            if col not in all_cols:
+                all_cols.append(col)
+            write_rows(self.path(table), all_cols, rows, table)
+
     def save_image(self, folder: str, filename: str, mime_type: str, data: bytes) -> str:
         target = self.directory / "images" / folder / filename
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -146,6 +156,10 @@ class GoogleSheetsStorage:
         headers = TABLE_COLUMNS[table]
         self._cache.pop(table, None)
         self._call("append", table, headers=headers, row={h: _to_cell(row.get(h, "")) for h in headers})
+
+    def update_cell(self, table: str, row_index: int, col: str, value: str) -> None:
+        self._cache.pop(table, None)
+        self._call("update_cell", table, row=row_index, col=col, value=value)
 
     def save_image(self, folder: str, filename: str, mime_type: str, data: bytes) -> str:
         """Upload to Google Drive (FeastOn Images/<folder>/) and return a public image URL."""
