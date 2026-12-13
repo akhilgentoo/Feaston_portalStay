@@ -65,7 +65,14 @@ def _http_post_json(url: str, payload: dict, timeout: float = 30) -> dict:
         method="POST",
     )
     with urlrequest.urlopen(req, timeout=timeout) as response:  # noqa: S310 - fixed configured URL
-        return json.loads(response.read().decode("utf-8"))
+        body = response.read().decode("utf-8", errors="replace")
+    try:
+        return json.loads(body)
+    except ValueError:
+        raise RuntimeError(
+            "Google returned a web page instead of data. In Apps Script, check the deployment is a Web app "
+            "with 'Execute as: Me' and 'Who has access: Anyone', and that GOOGLE_SCRIPT_URL ends with /exec."
+        ) from None
 
 
 class GoogleSheetsStorage:
@@ -94,6 +101,22 @@ class GoogleSheetsStorage:
 
     def exists(self, table: str) -> bool:
         return True
+
+    def check_connection(self) -> str | None:
+        """Return None if the Apps Script answers correctly, otherwise a human-readable problem."""
+        try:
+            self._call("read", "bookings")
+            return None
+        except RuntimeError as exc:
+            if "unauthorized" in str(exc):
+                return (
+                    "Google rejected the secret. GOOGLE_SCRIPT_TOKEN in Vercel must exactly match line 4 of the "
+                    "Apps Script (without quotes), and after changing the script you must publish it via "
+                    "Deploy -> Manage deployments -> Edit -> New version."
+                )
+            return str(exc)
+        except Exception as exc:
+            return f"Could not reach the Google Apps Script URL: {exc}"
 
     def read_rows(self, table: str) -> list[dict]:
         cached = self._cache.get(table)

@@ -46,6 +46,15 @@
           <p>{{ read_only_message }}</p>
           <p>New bookings and orders on the live site are not saved; they are only sent by email/SMS notification.</p>
         </div>
+      {% elif storage_problem %}
+        <div class="feedback error">
+          <p><strong>Google Sheets connection problem - bookings, orders and photos are NOT being saved.</strong></p>
+          <p>{{ storage_problem }}</p>
+        </div>
+      {% elif storage_label == 'Google Sheets' %}
+        <div class="feedback success">
+          <p>Google Sheets connection OK.</p>
+        </div>
       {% endif %}
 
       {% if notice %}

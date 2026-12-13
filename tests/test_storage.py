@@ -109,3 +109,44 @@ def test_sheets_save_image_raises_on_failure(tmp_path):
     storage, _ = _sheets(tmp_path, token="wrong")
     with pytest.raises(RuntimeError):
         storage.save_image("rooms", "room-1.png", "image/png", b"x")
+
+
+def test_check_connection_ok(tmp_path):
+    storage, _ = _sheets(tmp_path)
+    assert storage.check_connection() is None
+
+
+def test_check_connection_reports_wrong_secret(tmp_path):
+    storage, _ = _sheets(tmp_path, token="wrong")
+    assert "rejected the secret" in storage.check_connection()
+
+
+def test_check_connection_reports_unreachable(tmp_path):
+    def down(url, payload):
+        raise OSError("network down")
+
+    storage, _ = _sheets(tmp_path, script=down)
+    assert "Could not reach" in storage.check_connection()
+
+
+def test_check_connection_reports_login_page_instead_of_json(tmp_path):
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class LoginPage(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(b"<html>Sign in - Google Accounts</html>")
+
+    server = HTTPServer(("127.0.0.1", 0), LoginPage)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        storage = GoogleSheetsStorage(f"http://127.0.0.1:{server.server_port}/exec", "secret", seed=ExcelStorage(tmp_path))
+        assert "Who has access: Anyone" in storage.check_connection()
+    finally:
+        server.shutdown()

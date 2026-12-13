@@ -682,6 +682,7 @@ def create_app() -> Flask:
             admin_user=session.get("admin_user", "admin"),
             active_tab=active_tab,
             tabs=ADMIN_TABS,
+            storage_problem=STORAGE.check_connection() if isinstance(STORAGE, GoogleSheetsStorage) else None,
             bookings=list(reversed(STORAGE.read_rows("bookings"))),
             shop_orders=list(reversed(STORAGE.read_rows("shop_orders"))),
             products=_load_products(),
