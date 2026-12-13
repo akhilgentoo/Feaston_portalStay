@@ -247,7 +247,9 @@ def _compose_booking_admin_message(doc_data: dict, booking_data: dict) -> str:
         sep,
         "STAY DETAILS",
         sep,
-        f"{'Duration':<22} {booking_data['days']} day(s)",
+        f"{'Check-in':<22} {booking_data.get('checkin', '-')}",
+        f"{'Check-out':<22} {booking_data.get('checkout', '-')}",
+        f"{'Duration':<22} {booking_data['days']} night(s)",
         f"{'Group Type':<22} {booking_data['group_type']}",
         f"{'Total Guests':<22} {booking_data['people']}",
         f"{'Adults':<22} {booking_data['adults']}",
@@ -297,7 +299,9 @@ def _dispatch_notification(doc_data: dict, booking_data: dict) -> dict:
             sep,
             "BOOKING SUMMARY",
             sep,
-            f"{'Duration':<22} {booking_data['days']} day(s)",
+            f"{'Check-in':<22} {booking_data.get('checkin', '-')}",
+            f"{'Check-out':<22} {booking_data.get('checkout', '-')}",
+            f"{'Duration':<22} {booking_data['days']} night(s)",
             f"{'Group Type':<22} {booking_data['group_type']}",
             f"{'Total Guests':<22} {booking_data['people']}",
             f"{'Adults':<22} {booking_data['adults']}",
@@ -520,22 +524,38 @@ def create_app() -> Flask:
 
     @app.route("/", methods=["GET", "POST"])
     def index():
+        today = datetime.now().date()
+        tomorrow = today + timedelta(days=1)
         form_data = {
+            "checkin": str(today),
+            "checkout": str(tomorrow),
             "days": 1,
             "group_type": "family",
-            "people": 1,
-            "adults": 1,
+            "people": 2,
+            "adults": 2,
             "children": 0,
             "infants": 0,
         }
         decision = BookingDecision(is_valid=False)
 
         if request.method == "POST":
+            checkin_str = request.form.get("checkin", "")
+            checkout_str = request.form.get("checkout", "")
+            days = 1
+            try:
+                from datetime import date as _date
+                ci = _date.fromisoformat(checkin_str)
+                co = _date.fromisoformat(checkout_str)
+                days = max(1, (co - ci).days)
+            except (ValueError, TypeError):
+                pass
             form_data = {
-                "days": _parse_int(request.form.get("days"), 1),
+                "checkin": checkin_str,
+                "checkout": checkout_str,
+                "days": days,
                 "group_type": request.form.get("group_type", "family"),
-                "people": _parse_int(request.form.get("people"), 1),
-                "adults": _parse_int(request.form.get("adults"), 1),
+                "people": _parse_int(request.form.get("people"), 2),
+                "adults": _parse_int(request.form.get("adults"), 2),
                 "children": _parse_int(request.form.get("children"), 0),
                 "infants": _parse_int(request.form.get("infants"), 0),
             }

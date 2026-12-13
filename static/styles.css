@@ -120,6 +120,31 @@ body {
   background: rgba(17, 45, 95, 0.86);
 }
 
+.whatsapp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.2rem;
+  padding: 0.65rem 1.3rem;
+  border-radius: 999px;
+  background: #25d366;
+  color: #fff;
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+  transition: transform 150ms ease, background 150ms ease;
+}
+.whatsapp-btn:hover {
+  background: #1ebe5d;
+  transform: translateY(-2px);
+}
+
+.stay-duration-note {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--sand-100);
+  font-size: 0.95rem;
+}
+
 .hero-grid {
   display: grid;
   grid-template-columns: 1.2fr 0.9fr;

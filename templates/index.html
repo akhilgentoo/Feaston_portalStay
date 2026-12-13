@@ -39,29 +39,41 @@
           </div>
           <div class="stat-row">
             <div>
-              <p class="stat-value">1+ Day</p>
-              <p class="stat-label">Flexible duration</p>
+              <p class="stat-value">INR 3,500</p>
+              <p class="stat-label">Per night / room</p>
             </div>
             <div>
               <p class="stat-value">2-4 Guests</p>
-              <p class="stat-label">Current booking slot</p>
+              <p class="stat-label">Per booking</p>
             </div>
             <div>
               <p class="stat-value">2 Landmarks</p>
-              <p class="stat-label">Walking distance vibes</p>
+              <p class="stat-label">Walking distance</p>
             </div>
           </div>
+          <a class="whatsapp-btn" href="https://wa.me/919895577500?text=Hi%2C+I%27m+interested+in+booking+FeastOn+Homestay" target="_blank" rel="noopener">
+            &#9742; WhatsApp Us to Book
+          </a>
         </article>
 
         <section class="booking panel" id="booking-form">
           <h2>Step 1: Stay details</h2>
-          <p class="helper">Choose stay days and guests (minimum 2, maximum 4 people per booking).</p>
+          <p class="helper">Pick your dates and guests (min 2, max 4 people per booking).</p>
           <form method="post">
             <div class="inline-grid">
               <label>
-                Number of days
-                <input type="number" name="days" min="1" max="60" value="{{ form_data.days }}" required />
+                Check-in date
+                <input type="date" name="checkin" value="{{ form_data.checkin }}" required />
               </label>
+              <label>
+                Check-out date
+                <input type="date" name="checkout" value="{{ form_data.checkout }}" required />
+              </label>
+            </div>
+            {% if form_data.days > 0 %}
+              <p class="helper stay-duration-note">Duration: <strong>{{ form_data.days }} night(s)</strong></p>
+            {% endif %}
+            <div class="inline-grid">
               <label>
                 Total people
                 <input type="number" name="people" min="2" max="4" value="{{ form_data.people }}" required />
@@ -150,12 +162,41 @@
     </main>
 
     <script>
+      const checkinInput = document.querySelector("input[name='checkin']");
+      const checkoutInput = document.querySelector("input[name='checkout']");
       const totalPeopleInput = document.querySelector("input[name='people']");
       const adultsInput = document.querySelector("input[name='adults']");
       const childrenInput = document.querySelector("input[name='children']");
       const infantsInput = document.querySelector("input[name='infants']");
       const continueButton = document.getElementById("continue-btn");
       const note = document.getElementById("guest-breakdown-note");
+      const durationNote = document.querySelector(".stay-duration-note");
+
+      // Set min date to today
+      const today = new Date().toISOString().split("T")[0];
+      checkinInput.min = today;
+      checkoutInput.min = today;
+
+      function updateDuration() {
+        const ci = new Date(checkinInput.value);
+        const co = new Date(checkoutInput.value);
+        if (ci && co && co > ci) {
+          const nights = Math.round((co - ci) / 86400000);
+          if (durationNote) durationNote.innerHTML = `Duration: <strong>${nights} night(s)</strong>`;
+          // Ensure checkout is after checkin
+        } else if (checkinInput.value) {
+          // Auto-set checkout to next day if invalid
+          const next = new Date(checkinInput.value);
+          next.setDate(next.getDate() + 1);
+          checkoutInput.min = next.toISOString().split("T")[0];
+          if (!checkoutInput.value || new Date(checkoutInput.value) <= new Date(checkinInput.value)) {
+            checkoutInput.value = next.toISOString().split("T")[0];
+          }
+        }
+      }
+
+      checkinInput.addEventListener("change", updateDuration);
+      checkoutInput.addEventListener("change", updateDuration);
 
       function toNumber(node, fallback = 0) {
         const parsed = Number.parseInt(node.value, 10);

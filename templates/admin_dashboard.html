@@ -111,7 +111,10 @@
                       {{ row.contact_mobile }}
                       <br /><span class="helper">via {{ row.notification_method }}</span>
                     </td>
-                    <td>{{ row.days }} day(s)<br /><span class="helper">{{ row.group_type }}</span></td>
+                    <td>
+                      {% if row.checkin %}{{ row.checkin }}<br />to {{ row.checkout }}<br />{% endif %}
+                      {{ row.days }} night(s)<br /><span class="helper">{{ row.group_type }}</span>
+                    </td>
                     <td>
                       {{ row.people }} guest(s)<br />
                       <span class="helper">A {{ row.adults }} / C {{ row.children }} / I {{ row.infants }}</span>

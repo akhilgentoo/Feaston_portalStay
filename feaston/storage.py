@@ -17,7 +17,7 @@ TABLE_COLUMNS: dict[str, list[str]] = {
     "products": ["id", "name", "category", "unit_price", "unit_label", "description", "image_path"],
     "room_photos": ["id", "caption", "image_path", "uploaded_at_utc"],
     "bookings": [
-        "submitted_at_utc", "days", "people", "group_type", "adults", "children", "infants",
+        "submitted_at_utc", "checkin", "checkout", "days", "people", "group_type", "adults", "children", "infants",
         "resident_status", "primary_name", "second_name", "notification_method", "contact_email",
         "contact_mobile", "primary_aadhaar", "second_aadhaar", "primary_passport", "second_passport",
         "visa_details", "return_travel_details", "notification_status", "notification_detail",
