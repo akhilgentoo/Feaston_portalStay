@@ -59,37 +59,16 @@
           <h2>Submit ID details</h2>
           <p class="helper">Aadhaar for Indian guests. Passport + visa + return travel for international guests.</p>
           <form method="post">
-            <div class="option-row">
-              <label class="option">
-                <input
-                  type="radio"
-                  name="notification_method"
-                  value="email"
-                  {% if form_data.notification_method != 'mobile' %}checked{% endif %}
-                />
-                Notify by Email
-              </label>
-              <label class="option">
-                <input
-                  type="radio"
-                  name="notification_method"
-                  value="mobile"
-                  {% if form_data.notification_method == 'mobile' %}checked{% endif %}
-                />
-                Notify by Mobile
-              </label>
-            </div>
+            <input type="hidden" name="notification_method" value="email" />
 
-            <div class="inline-grid">
-              <label>
-                Contact email
-                <input type="email" name="contact_email" value="{{ form_data.contact_email }}" />
-              </label>
-              <label>
-                Contact mobile
-                <input type="text" name="contact_mobile" value="{{ form_data.contact_mobile }}" />
-              </label>
-            </div>
+            <label>
+              Contact email
+              <input type="email" name="contact_email" value="{{ form_data.contact_email }}" required />
+            </label>
+            <label>
+              Contact mobile (optional)
+              <input type="text" name="contact_mobile" value="{{ form_data.contact_mobile }}" />
+            </label>
 
             <label>
               Guest residency
@@ -174,10 +153,6 @@
       const foreignFields = document.getElementById("foreign-fields");
       const peopleCount = Number({{ booking_data.people }});
 
-      const emailInput = document.querySelector("input[name='contact_email']");
-      const mobileInput = document.querySelector("input[name='contact_mobile']");
-      const notificationInputs = document.querySelectorAll("input[name='notification_method']");
-
       function setRequiredBySelector(selector, required) {
         document.querySelectorAll(selector).forEach((node) => {
           node.required = required;
@@ -199,16 +174,8 @@
         setRequiredBySelector("input[name='return_travel_details']", !isIndian);
       }
 
-      function syncNotificationFields() {
-        const selected = document.querySelector("input[name='notification_method']:checked").value;
-        emailInput.required = selected === "email";
-        mobileInput.required = selected === "mobile";
-      }
-
       residentSelect.addEventListener("change", syncResidencyFields);
-      notificationInputs.forEach((node) => node.addEventListener("change", syncNotificationFields));
       syncResidencyFields();
-      syncNotificationFields();
     </script>
   </body>
 </html>
