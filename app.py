@@ -378,6 +378,7 @@ def _shop_checkout_defaults() -> dict:
         "customer_name": "",
         "customer_email": "",
         "customer_mobile": "",
+        "customer_address": "",
         "fulfillment_type": "pickup",
         "distance_km": "0",
     }
@@ -403,27 +404,38 @@ def _cart_item_count(cart_payload: dict[str, int]) -> int:
 
 
 def _compose_shop_order_message(order_data: dict) -> str:
+    sep = "-" * 42
     lines = [
-        "FeastOn Shop Order Details",
-        f"Customer: {order_data['customer_name']}",
-        f"Email: {order_data['customer_email']}",
-        f"Mobile: {order_data['customer_mobile'] or 'Not provided'}",
-        f"Fulfillment: {order_data['fulfillment_type']}",
-        f"Distance (km): {order_data['distance_km']}",
-        "Items:",
+        "FeastOn Shop — Order Details",
+        sep,
+        "CUSTOMER DETAILS",
+        sep,
+        f"{'Name':<22} {order_data['customer_name']}",
+        f"{'Email':<22} {order_data['customer_email']}",
+        f"{'Mobile':<22} {order_data['customer_mobile'] or 'Not provided'}",
+        f"{'Address':<22} {order_data.get('customer_address') or 'Not provided'}",
+        f"{'Fulfillment':<22} {order_data['fulfillment_type']}",
+        f"{'Distance (km)':<22} {order_data['distance_km']}",
+        sep,
+        "ORDER ITEMS",
+        sep,
     ]
     for item in order_data["cart_items"]:
         lines.append(
-            f"- {item['name']} x{item['quantity']} @ INR {item['unit_price']} = INR {item['line_total']}"
+            f"  {item['name']} x{item['quantity']} @ INR {item['unit_price']} = INR {item['line_total']}"
         )
-    lines.extend(
-        [
-            f"Subtotal: INR {order_data['subtotal']}",
-            f"Delivery Charge: INR {order_data['delivery_charge']}",
-            f"Total: INR {order_data['total']}",
-            f"Expected Delivery: {order_data['delivery_eta_text']}",
-        ]
-    )
+    lines += [
+        sep,
+        f"{'Subtotal':<22} INR {order_data['subtotal']}",
+        f"{'Delivery Charge':<22} INR {order_data['delivery_charge']}",
+        f"{'Total':<22} INR {order_data['total']}",
+        f"{'Expected Delivery':<22} {order_data['delivery_eta_text']}",
+        sep,
+        "The supervisor will call to confirm availability based on current stock.",
+        "If not contacted within 1 hour, please call: +91 98955 77500",
+        sep,
+        "Emmanuel | FeastOn Homestay, Tripunithura",
+    ]
     return "\n".join(lines)
 
 
@@ -621,6 +633,7 @@ def create_app() -> Flask:
             "customer_name": _clean(request.form.get("customer_name")),
             "customer_email": _clean(request.form.get("customer_email")),
             "customer_mobile": _clean(request.form.get("customer_mobile")),
+            "customer_address": _clean(request.form.get("customer_address")),
             "fulfillment_type": _clean(request.form.get("fulfillment_type")) or "pickup",
             "distance_km": _clean(request.form.get("distance_km")) or "0",
         }
@@ -654,6 +667,7 @@ def create_app() -> Flask:
             "customer_name": checkout_data["customer_name"],
             "customer_email": checkout_data["customer_email"],
             "customer_mobile": checkout_data["customer_mobile"],
+            "customer_address": checkout_data["customer_address"],
             "fulfillment_type": checkout_data["fulfillment_type"],
             "distance_km": distance_km,
             "cart_items": cart_items,

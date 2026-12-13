@@ -105,6 +105,10 @@
                 <input type="text" name="customer_mobile" value="{{ checkout_data.customer_mobile }}" />
               </label>
               <label>
+                Delivery address
+                <textarea name="customer_address" rows="3" placeholder="Enter your full delivery address">{{ checkout_data.customer_address }}</textarea>
+              </label>
+              <label>
                 Purchase method
                 <select name="fulfillment_type" id="fulfillment_type">
                   <option value="pickup" {% if checkout_data.fulfillment_type == 'pickup' %}selected{% endif %}>
@@ -148,11 +152,14 @@
             {% if order_result %}
               <div class="feedback success">
                 <h3>Order submitted</h3>
-                <p>Total paid: INR {{ order_result.total }}</p>
+                <p>Total: <strong>INR {{ order_result.total }}</strong></p>
                 <p>Delivery charge: INR {{ order_result.delivery_charge }}</p>
                 <p>Expected delivery: {{ order_result.delivery_eta_text }}</p>
-                <p>Purchaser notification: {{ order_result.notifications.purchaser.status }}</p>
-                <p>Admin notification: {{ order_result.notifications.admin.status }}</p>
+              </div>
+              <div class="feedback notice" style="margin-top:0.75rem;">
+                <h3>What happens next?</h3>
+                <p>The supervisor will call you to confirm availability based on current stock.</p>
+                <p>If you do not hear back within <strong>1 hour</strong>, please call: <strong>+91 98955 77500</strong></p>
               </div>
             {% endif %}
           </section>
