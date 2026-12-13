@@ -78,7 +78,7 @@ function uploadImage(req) {
   const file = childFolder(childFolder(DriveApp.getRootFolder(), IMAGE_ROOT_FOLDER), req.folder).createFile(blob);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   const id = file.getId();
-  return { ok: true, id: id, url: 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1600' };
+  return { ok: true, id: id, url: 'https://lh3.googleusercontent.com/d/' + id };
 }
 
 function childFolder(parent, name) {
