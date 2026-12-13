@@ -213,20 +213,26 @@
         const totalPeople = clamp(toNumber(totalPeopleInput, 2), 2, 4);
         totalPeopleInput.value = String(totalPeople);
 
+        // Update max attributes dynamically so user can freely split adults/children/infants
+        adultsInput.max = String(totalPeople);
+        childrenInput.max = String(totalPeople - 1);
+        infantsInput.max = String(totalPeople - 1);
+
+        // Only clamp if the value exceeds the new max — don't override what user typed
         const adults = clamp(toNumber(adultsInput, 1), 1, totalPeople);
-        adultsInput.value = String(adults);
+        if (toNumber(adultsInput, 1) > totalPeople) adultsInput.value = String(adults);
 
-        const remainingAfterAdults = totalPeople - adults;
-        const children = clamp(toNumber(childrenInput, 0), 0, remainingAfterAdults);
-        childrenInput.value = String(children);
+        const maxChildren = totalPeople - adults;
+        const children = clamp(toNumber(childrenInput, 0), 0, maxChildren);
+        if (toNumber(childrenInput, 0) > maxChildren) childrenInput.value = String(children);
 
-        const remainingAfterChildren = totalPeople - adults - children;
-        const infants = clamp(toNumber(infantsInput, 0), 0, remainingAfterChildren);
-        infantsInput.value = String(infants);
+        const maxInfants = totalPeople - adults - children;
+        const infants = clamp(toNumber(infantsInput, 0), 0, maxInfants);
+        if (toNumber(infantsInput, 0) > maxInfants) infantsInput.value = String(infants);
 
         const breakdownTotal = adults + children + infants;
         if (breakdownTotal !== totalPeople) {
-          note.textContent = `Guest breakdown must equal total people (${totalPeople}).`;
+          note.textContent = `Breakdown must equal total people (${totalPeople}). Current: ${breakdownTotal}.`;
           continueButton.disabled = true;
         } else {
           note.textContent = "";
