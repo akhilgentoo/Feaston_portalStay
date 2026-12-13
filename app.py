@@ -751,6 +751,37 @@ def create_app() -> Flask:
         stamp = datetime.now().strftime("%Y%m%d")
         return send_file(workbook, as_attachment=True, download_name=f"feaston_{table}_{stamp}.xlsx")
 
+    BOOKING_STATUSES = ["pending", "confirmed", "checked_in", "completed", "cancelled"]
+    ORDER_STATUSES = ["pending", "confirmed", "dispatched", "delivered", "cancelled"]
+
+    @app.route("/admin/update-booking-status/<int:row_index>", methods=["POST"])
+    def admin_update_booking_status(row_index: int):
+        if not _is_admin_authenticated():
+            return redirect(url_for("admin_login"))
+        new_status = _clean(request.form.get("booking_status", ""))
+        if new_status not in BOOKING_STATUSES:
+            return redirect(url_for("admin_dashboard", tab="bookings"))
+        rows = STORAGE.read_rows("bookings")
+        if 0 <= row_index < len(rows):
+            rows[row_index]["booking_status"] = new_status
+            STORAGE.write_rows("bookings", rows)
+            session["admin_notice"] = f"Booking marked as {new_status.replace('_', ' ')}."
+        return redirect(url_for("admin_dashboard", tab="bookings"))
+
+    @app.route("/admin/update-order-status/<int:row_index>", methods=["POST"])
+    def admin_update_order_status(row_index: int):
+        if not _is_admin_authenticated():
+            return redirect(url_for("admin_login"))
+        new_status = _clean(request.form.get("order_status", ""))
+        if new_status not in ORDER_STATUSES:
+            return redirect(url_for("admin_dashboard", tab="orders"))
+        rows = STORAGE.read_rows("shop_orders")
+        if 0 <= row_index < len(rows):
+            rows[row_index]["order_status"] = new_status
+            STORAGE.write_rows("shop_orders", rows)
+            session["admin_notice"] = f"Order marked as {new_status.replace('_', ' ')}."
+        return redirect(url_for("admin_dashboard", tab="orders"))
+
     @app.route("/admin/room-photo", methods=["POST"])
     def admin_add_room_photo():
         if not _is_admin_authenticated():

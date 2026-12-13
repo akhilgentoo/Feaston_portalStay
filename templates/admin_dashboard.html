@@ -95,6 +95,7 @@
                   <th>Residency / ID</th>
                   <th>Travel</th>
                   <th>Notification</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -129,6 +130,17 @@
                       {% if row.return_travel_details %}<span class="helper">Return: {{ row.return_travel_details }}</span>{% endif %}
                     </td>
                     <td><span class="status-pill status-{{ row.notification_status }}">{{ row.notification_status or 'n/a' }}</span></td>
+                    <td>
+                      <form method="post" action="{{ url_for('admin_update_booking_status', row_index=loop.index0) }}">
+                        <select name="booking_status" onchange="this.form.submit()" class="status-select status-{{ row.booking_status or 'pending' }}">
+                          {% for s in ['pending', 'confirmed', 'checked_in', 'completed', 'cancelled'] %}
+                            <option value="{{ s }}" {% if (row.booking_status or 'pending') == s %}selected{% endif %}>
+                              {{ s.replace('_', ' ')|title }}
+                            </option>
+                          {% endfor %}
+                        </select>
+                      </form>
+                    </td>
                   </tr>
                 {% endfor %}
               </tbody>
@@ -163,6 +175,7 @@
                   <th>Delivery</th>
                   <th>Total</th>
                   <th>Expected delivery</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -180,6 +193,17 @@
                     <td>INR {{ row.delivery_charge }}</td>
                     <td><strong>INR {{ row.total }}</strong></td>
                     <td>{{ row.delivery_eta_text }}</td>
+                    <td>
+                      <form method="post" action="{{ url_for('admin_update_order_status', row_index=loop.index0) }}">
+                        <select name="order_status" onchange="this.form.submit()" class="status-select status-{{ row.order_status or 'pending' }}">
+                          {% for s in ['pending', 'confirmed', 'dispatched', 'delivered', 'cancelled'] %}
+                            <option value="{{ s }}" {% if (row.order_status or 'pending') == s %}selected{% endif %}>
+                              {{ s|title }}
+                            </option>
+                          {% endfor %}
+                        </select>
+                      </form>
+                    </td>
                   </tr>
                 {% endfor %}
               </tbody>
