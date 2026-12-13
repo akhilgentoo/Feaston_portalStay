@@ -5,3 +5,4 @@ __pycache__/
 documents/bookings.xlsx
 documents/shop_orders.xlsx
 ~$*.xlsx
+.env

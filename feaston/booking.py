@@ -43,8 +43,10 @@ def evaluate_booking(request: BookingRequest) -> BookingDecision:
     if request.days > 60:
         errors.append("For stays beyond 60 days, please contact us directly.")
 
-    if request.people not in (1, 2):
-        errors.append("Total people must be 1 or 2.")
+    if request.people < 2:
+        errors.append("Minimum 2 guests are required per booking.")
+    if request.people > 4:
+        errors.append("This homestay accepts a maximum of 4 guests per booking.")
     if request.adults < 1:
         errors.append("At least one adult guest is required.")
     if request.children < 0 or request.infants < 0:
@@ -53,8 +55,8 @@ def evaluate_booking(request: BookingRequest) -> BookingDecision:
     total_guests = request.adults + request.children + request.infants
     if total_guests != request.people:
         errors.append("Total people must match adults + children + infants.")
-    if total_guests > 2:
-        errors.append("This homestay currently accepts only 1 or 2 guests per booking.")
+    if total_guests > 4:
+        errors.append("This homestay accepts a maximum of 4 guests per booking.")
 
     if errors:
         return BookingDecision(is_valid=False, errors=errors, total_guests=total_guests)

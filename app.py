@@ -12,6 +12,13 @@ from urllib import request as urlrequest
 from urllib.error import URLError
 from uuid import uuid4
 
+# Load .env for local development (no-op when the file is absent, e.g. on Vercel)
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 from flask import Flask, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from werkzeug.utils import secure_filename
 
@@ -225,37 +232,46 @@ def _admin_email() -> str:
 
 
 def _compose_booking_admin_message(doc_data: dict, booking_data: dict) -> str:
+    sep = "-" * 42
     lines = [
-        "FeastOn Stay Booking Details",
+        "FeastOn Homestay — New Booking Request",
         f"Submitted (UTC): {datetime.now(timezone.utc).strftime('%d %b %Y %H:%M')}",
-        "",
-        f"Primary guest: {doc_data['primary_name']}",
-        f"Second guest: {doc_data['second_name'] or '-'}",
-        f"Email: {doc_data['contact_email'] or '-'}",
-        f"Mobile: {doc_data['contact_mobile'] or '-'}",
-        f"Preferred notification: {doc_data['notification_method']}",
-        "",
-        f"Stay: {booking_data['days']} day(s), group: {booking_data['group_type']}",
-        (
-            f"Guests: {booking_data['people']} (adults {booking_data['adults']}, "
-            f"children {booking_data['children']}, infants {booking_data['infants']})"
-        ),
-        "",
+        sep,
+        "GUEST DETAILS",
+        sep,
+        f"{'Primary Guest':<22} {doc_data['primary_name']}",
+        f"{'Second Guest':<22} {doc_data['second_name'] or '-'}",
+        f"{'Email':<22} {doc_data['contact_email'] or '-'}",
+        f"{'Mobile':<22} {doc_data['contact_mobile'] or '-'}",
+        f"{'Notification Method':<22} {doc_data['notification_method']}",
+        sep,
+        "STAY DETAILS",
+        sep,
+        f"{'Duration':<22} {booking_data['days']} day(s)",
+        f"{'Group Type':<22} {booking_data['group_type']}",
+        f"{'Total Guests':<22} {booking_data['people']}",
+        f"{'Adults':<22} {booking_data['adults']}",
+        f"{'Children':<22} {booking_data['children']}",
+        f"{'Infants':<22} {booking_data['infants']}",
+        sep,
+        "IDENTITY DOCUMENTS",
+        sep,
     ]
     if doc_data["resident_status"] == "outside_india":
         lines += [
-            "Residency: International",
-            f"Passport (primary): {doc_data['primary_passport']}",
-            f"Passport (second): {doc_data['second_passport'] or '-'}",
-            f"Visa: {doc_data['visa_details']}",
-            f"Return travel: {doc_data['return_travel_details']}",
+            f"{'Residency':<22} International",
+            f"{'Passport (Primary)':<22} {doc_data['primary_passport']}",
+            f"{'Passport (Second)':<22} {doc_data['second_passport'] or '-'}",
+            f"{'Visa Details':<22} {doc_data['visa_details']}",
+            f"{'Return Travel':<22} {doc_data['return_travel_details']}",
         ]
     else:
         lines += [
-            "Residency: India",
-            f"Aadhaar (primary): {doc_data['primary_aadhaar']}",
-            f"Aadhaar (second): {doc_data['second_aadhaar'] or '-'}",
+            f"{'Residency':<22} India",
+            f"{'Aadhaar (Primary)':<22} {doc_data['primary_aadhaar']}",
+            f"{'Aadhaar (Second)':<22} {doc_data['second_aadhaar'] or '-'}",
         ]
+    lines += [sep, "Emmanuel | FeastOn Homestay, Tripunithura"]
     return "\n".join(lines)
 
 
@@ -273,16 +289,35 @@ def _dispatch_notification(doc_data: dict, booking_data: dict) -> dict:
             destination=admin_email,
         )
     if doc_data["notification_method"] == "email":
+        sep = "-" * 42
+        guest_body = "\n".join([
+            f"Dear {doc_data['primary_name']},",
+            "",
+            "Thank you for choosing FeastOn Homestay. We have received your booking request.",
+            sep,
+            "BOOKING SUMMARY",
+            sep,
+            f"{'Duration':<22} {booking_data['days']} day(s)",
+            f"{'Group Type':<22} {booking_data['group_type']}",
+            f"{'Total Guests':<22} {booking_data['people']}",
+            f"{'Adults':<22} {booking_data['adults']}",
+            f"{'Children':<22} {booking_data['children']}",
+            f"{'Infants':<22} {booking_data['infants']}",
+            sep,
+            "Our team will contact you shortly to confirm availability.",
+            "Please bring original hard-copy ID documents for all guests at check-in.",
+            "",
+            "CONFIRMATION",
+            sep,
+            "Your booking confirmation will be sent within 1 hour.",
+            "If you do not hear from us, please call: +91 98955 75500",
+            "",
+            "Warm regards,",
+            "Emmanuel | FeastOn Homestay, Tripunithura",
+        ])
         return _send_email_alert(
             subject="FeastOn booking request received",
-            body=(
-                f"Dear {doc_data['primary_name']},\n\n"
-                "Thank you for choosing FeastOn Homestay. We have received your booking request:\n"
-                f"- Stay: {booking_data['days']} day(s)\n"
-                f"- Guests: {booking_data['people']}\n\n"
-                "Our team will contact you shortly to confirm. Please bring original ID documents "
-                "for all guests at check-in.\n\nFeastOn Homestay, Tripunithura"
-            ),
+            body=guest_body,
             destination=doc_data["contact_email"],
         )
     return _send_mobile_alert(message)
