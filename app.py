@@ -686,8 +686,8 @@ def create_app() -> Flask:
         if request.method == "POST":
             username = _clean(request.form.get("username"))
             password = _clean(request.form.get("password"))
-            expected_username = os.getenv("ADMIN_USERNAME", "admin")
-            expected_password = os.getenv("ADMIN_PASSWORD", "admin123")
+            expected_username = os.getenv("ADMIN_USERNAME", "")
+            expected_password = os.getenv("ADMIN_PASSWORD", "")
 
             if username == expected_username and password == expected_password:
                 session["is_admin"] = True
