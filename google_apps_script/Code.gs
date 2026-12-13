@@ -1,7 +1,7 @@
 // FeastOn data bridge: paste this into your Google Sheet via Extensions -> Apps Script.
 // Deploy -> New deployment -> Web app, Execute as: Me, Who has access: Anyone.
 // Put the same secret below and in Vercel as GOOGLE_SCRIPT_TOKEN.
-const SECRET = 'uVp-2e7PeDdo8tqZxB6ywywYz_AUa3dXVk3QZe3K8dw';
+const SECRET = 'CHANGE_ME_TO_A_LONG_RANDOM_SECRET';
 const TABLES = ['products', 'room_photos', 'bookings', 'shop_orders'];
 const IMAGE_ROOT_FOLDER = 'FeastOn Images';
 const IMAGE_FOLDERS = ['rooms', 'products'];
