@@ -11,9 +11,11 @@ Done:
 - Admin page has tabs: Stay Bookings, Shop Orders, Room Photos, Products, each with "Download Excel".
 - Every booking emails full details to the admin and a confirmation to the guest.
 - Google Sheets storage for the live site through Google Apps Script (no Google Cloud needed).
+- Room photos and product (spice/handicraft) photos uploaded from the admin page are saved to Google Drive
+  (`My Drive/FeastOn Images/rooms` and `/products`) and shown on the site from there.
 
 Pending (in order):
-1. Commits since `d39d20a`/`1dfd534` are **committed locally but not pushed** (booking emails + Google Sheets). Push with `git push origin main`.
+1. Commits after `1dfd534` are **committed locally but not pushed** (booking emails, Google Sheets, Google Drive photos). Push with `git push origin main`.
 2. Revoke the GitHub token that was pasted in chat (GitHub -> Settings -> Developer settings -> Personal access tokens).
 3. Gmail app password + Vercel email settings (section A).
 4. Google Sheet + Apps Script + Vercel settings (section B). Must be done on a computer browser or phone browser in "Desktop site" mode; the Sheets phone app has no Extensions menu.
@@ -27,7 +29,7 @@ Never paste passwords, app passwords or secrets into chat; enter them directly i
 | Where the app runs | Bookings / orders / products saved to | Image uploads |
 |---|---|---|
 | Your Mac (`python app.py`) | Excel files in `documents/` | Saved to `documents/images/` |
-| Vercel with Google settings | Google Sheet (tabs `products`, `room_photos`, `bookings`, `shop_orders`) | Blocked: add locally, commit, push |
+| Vercel with Google settings | Google Sheet (tabs `products`, `room_photos`, `bookings`, `shop_orders`) | Google Drive folder `FeastOn Images/` (max 4 MB per photo) |
 | Vercel without Google settings | Not saved (only emailed) | Blocked |
 
 `documents/bookings.xlsx` and `documents/shop_orders.xlsx` are git-ignored because they contain Aadhaar/passport numbers.
@@ -72,12 +74,17 @@ Never paste passwords, app passwords or secrets into chat; enter them directly i
 9. Redeploy in Vercel. The admin page should show **Data storage: Google Sheets**. Tabs are created automatically on first visit.
 
 If you edit the script later: **Deploy -> Manage deployments -> Edit -> Version: New version** (keeps the same URL).
+If you already deployed an older version of the script, paste the new `Code.gs`, deploy a **New version**, and accept the
+extra Google Drive permission when asked.
 
 ## Adding room/product photos
 
-1. Run locally (below), log in to `/admin`, upload photos (or copy files into `documents/images/rooms|products/`).
-2. Commit and push: `git add documents && git commit -m "Add photos" && git push origin main`.
-3. If using Google Sheets, also add the row in the `room_photos` tab (or product `image_path`) with the path, e.g. `rooms/my-photo.webp`.
+On the live site (with section B done): log in to `/admin` -> **Room Photos** or **Products** tab -> upload.
+Photos go to `My Drive/FeastOn Images/rooms` or `/products`, are shared as "anyone with the link can view",
+and the link is saved in the Google Sheet. Max 4 MB per photo (Vercel upload limit).
+Do not delete these Drive files, or the photo disappears from the site.
+
+Locally (no Google settings): uploads are saved to `documents/images/rooms|products/`; commit and push to publish.
 
 ## Run locally
 

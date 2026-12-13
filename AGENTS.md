@@ -14,9 +14,12 @@ See `SETUP_GUIDE.md` for current status, pending setup steps and user instructio
   - `GoogleSheetsStorage`: Google Sheet via Apps Script web app (`google_apps_script/Code.gs`),
     enabled by `GOOGLE_SCRIPT_URL` + `GOOGLE_SCRIPT_TOKEN`. Falls back to bundled Excel on read failure.
 - Tables/columns defined in `TABLE_COLUMNS`: products, room_photos, bookings, shop_orders.
-- Vercel filesystem is read-only: `FILES_WRITABLE` is false when `VERCEL` is set, so image uploads are blocked there;
-  `DATA_WRITABLE` is true only locally or with Google Sheets configured.
-- Images served from `documents/images/` via the `/media/<path>` route; `image_path` is relative to that folder.
+- Vercel filesystem is read-only: `FILES_WRITABLE` is false when `VERCEL` is set;
+  `DATA_WRITABLE` (all saving, incl. image uploads) is true only locally or with Google Sheets configured.
+- Images: `STORAGE.save_image()` writes to `documents/images/<folder>/` (Excel) or uploads to Google Drive
+  `FeastOn Images/<folder>/` via the Apps Script `upload_image` action (Sheets). `image_path` is either relative to
+  `documents/images/` (served by `/media/<path>`) or a full Drive URL; templates use the `image_url` filter.
+- Upload limit 4 MB (`MAX_IMAGE_MB`, Vercel request body limit is 4.5 MB).
 - Bookings contain Aadhaar/passport numbers: keep `documents/bookings.xlsx` and `shop_orders.xlsx` git-ignored.
 
 ## Verifying Vercel-like behaviour locally

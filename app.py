@@ -42,12 +42,9 @@ STORAGE = _build_storage()
 DATA_WRITABLE = FILES_WRITABLE or isinstance(STORAGE, GoogleSheetsStorage)
 READ_ONLY_MESSAGE = (
     "This live site cannot save data. Configure GOOGLE_SCRIPT_URL and GOOGLE_SCRIPT_TOKEN in Vercel "
-    "to store bookings, orders and products in Google Sheets."
+    "to store bookings, orders, products and photos in Google Sheets / Google Drive."
 )
-IMAGE_UPLOAD_MESSAGE = (
-    "Image uploads are not possible on the live site. Add images to documents/images/ locally, "
-    "then commit and redeploy."
-)
+MAX_IMAGE_MB = 4
 ADMIN_TABS = {
     "bookings": "Stay Bookings",
     "orders": "Shop Orders",
@@ -113,7 +110,7 @@ def _is_allowed_image(filename: str) -> bool:
     return suffix in ALLOWED_IMAGE_EXTENSIONS
 
 
-def _save_uploaded_image(uploaded_file, destination_dir: Path, prefix: str) -> str:
+def _save_uploaded_image(uploaded_file, folder: str, prefix: str) -> str:
     if uploaded_file is None or not uploaded_file.filename:
         raise ValueError("Please choose an image file.")
 
@@ -123,9 +120,12 @@ def _save_uploaded_image(uploaded_file, destination_dir: Path, prefix: str) -> s
 
     extension = Path(raw_name).suffix.lower()
     filename = f"{prefix}-{uuid4().hex[:10]}{extension}"
-    output_path = destination_dir / filename
-    uploaded_file.save(output_path)
-    return f"{destination_dir.name}/{filename}"
+    mime_type = uploaded_file.mimetype or f"image/{extension.lstrip('.').replace('jpg', 'jpeg')}"
+    try:
+        return STORAGE.save_image(folder, filename, mime_type, uploaded_file.read())
+    except (OSError, RuntimeError) as exc:
+        logging.exception("Image upload failed")
+        raise ValueError(f"Could not save the image ({exc}). Please try again.") from exc
 
 
 def _slugify(text: str) -> str:
@@ -440,24 +440,34 @@ def create_app() -> Flask:
 
     app = Flask(__name__)
     app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY", "dev-only-secret-change-me")
+    app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_MB * 1024 * 1024
 
     @app.context_processor
     def inject_storage_mode():
         return {
             "data_writable": DATA_WRITABLE,
-            "files_writable": FILES_WRITABLE,
             "storage_label": STORAGE.label,
             "read_only_message": READ_ONLY_MESSAGE,
-            "image_upload_message": IMAGE_UPLOAD_MESSAGE,
+            "max_image_mb": MAX_IMAGE_MB,
         }
+
+    @app.template_filter("image_url")
+    def image_url(image_path: str) -> str:
+        path = str(image_path or "")
+        return path if path.startswith(("http://", "https://")) else url_for("media", filename=path)
+
+    @app.errorhandler(413)
+    def upload_too_large(_error):
+        session["admin_errors"] = [f"Image is too large. Please upload a photo under {MAX_IMAGE_MB} MB."]
+        return redirect(request.referrer or url_for("admin_dashboard"))
 
     @app.route("/media/<path:filename>")
     def media(filename: str):
         return send_from_directory(IMAGE_DIR, filename)
 
-    def _reject_unless_writable(tab: str, *, needs_files: bool):
-        if not DATA_WRITABLE or (needs_files and not FILES_WRITABLE):
-            session["admin_errors"] = [READ_ONLY_MESSAGE if not DATA_WRITABLE else IMAGE_UPLOAD_MESSAGE]
+    def _reject_unless_writable(tab: str):
+        if not DATA_WRITABLE:
+            session["admin_errors"] = [READ_ONLY_MESSAGE]
             return redirect(url_for("admin_dashboard", tab=tab))
         return None
 
@@ -695,13 +705,13 @@ def create_app() -> Flask:
     def admin_add_room_photo():
         if not _is_admin_authenticated():
             return redirect(url_for("admin_login"))
-        if (blocked := _reject_unless_writable("photos", needs_files=True)) is not None:
+        if (blocked := _reject_unless_writable("photos")) is not None:
             return blocked
 
         caption = _clean(request.form.get("caption"))
         photo = request.files.get("photo")
         try:
-            image_path = _save_uploaded_image(photo, ROOM_UPLOAD_DIR, "room")
+            image_path = _save_uploaded_image(photo, "rooms", "room")
         except ValueError as exc:
             session["admin_errors"] = [str(exc)]
             return redirect(url_for("admin_dashboard", tab="photos"))
@@ -724,7 +734,7 @@ def create_app() -> Flask:
     def admin_add_product():
         if not _is_admin_authenticated():
             return redirect(url_for("admin_login"))
-        if (blocked := _reject_unless_writable("products", needs_files=False)) is not None:
+        if (blocked := _reject_unless_writable("products")) is not None:
             return blocked
 
         name = _clean(request.form.get("name"))
@@ -743,11 +753,9 @@ def create_app() -> Flask:
 
         image_path = ""
         image_file = request.files.get("photo")
-        if image_file and image_file.filename and not FILES_WRITABLE:
-            errors.append(IMAGE_UPLOAD_MESSAGE + " Add the product without a photo for now.")
-        elif image_file and image_file.filename:
+        if image_file and image_file.filename:
             try:
-                image_path = _save_uploaded_image(image_file, PRODUCT_UPLOAD_DIR, "product")
+                image_path = _save_uploaded_image(image_file, "products", "product")
             except ValueError as exc:
                 errors.append(str(exc))
 
@@ -776,12 +784,12 @@ def create_app() -> Flask:
     def admin_update_product_photo(product_id: str):
         if not _is_admin_authenticated():
             return redirect(url_for("admin_login"))
-        if (blocked := _reject_unless_writable("products", needs_files=True)) is not None:
+        if (blocked := _reject_unless_writable("products")) is not None:
             return blocked
 
         photo = request.files.get("photo")
         try:
-            image_path = _save_uploaded_image(photo, PRODUCT_UPLOAD_DIR, "product")
+            image_path = _save_uploaded_image(photo, "products", "product")
         except ValueError as exc:
             session["admin_errors"] = [str(exc)]
             return redirect(url_for("admin_dashboard", tab="products"))

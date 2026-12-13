@@ -3,6 +3,8 @@
 // Put the same secret below and in Vercel as GOOGLE_SCRIPT_TOKEN.
 const SECRET = 'CHANGE_ME_TO_A_LONG_RANDOM_SECRET';
 const TABLES = ['products', 'room_photos', 'bookings', 'shop_orders'];
+const IMAGE_ROOT_FOLDER = 'FeastOn Images';
+const IMAGE_FOLDERS = ['rooms', 'products'];
 
 function doPost(e) {
   let req;
@@ -13,6 +15,9 @@ function doPost(e) {
   }
   if (SECRET === 'CHANGE_ME_TO_A_LONG_RANDOM_SECRET' || req.token !== SECRET) {
     return reply({ ok: false, error: 'unauthorized' });
+  }
+  if (req.action === 'upload_image') {
+    return reply(uploadImage(req));
   }
   if (TABLES.indexOf(req.table) === -1) {
     return reply({ ok: false, error: 'unknown table' });
@@ -63,6 +68,22 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// Saves an image into My Drive / FeastOn Images / <rooms|products>, viewable by anyone with the link.
+function uploadImage(req) {
+  if (IMAGE_FOLDERS.indexOf(req.folder) === -1) return { ok: false, error: 'unknown folder' };
+  const bytes = Utilities.base64Decode(req.data);
+  const blob = Utilities.newBlob(bytes, req.mime_type || 'image/jpeg', req.filename);
+  const file = childFolder(childFolder(DriveApp.getRootFolder(), IMAGE_ROOT_FOLDER), req.folder).createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  const id = file.getId();
+  return { ok: true, id: id, url: 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1600' };
+}
+
+function childFolder(parent, name) {
+  const found = parent.getFoldersByName(name);
+  return found.hasNext() ? found.next() : parent.createFolder(name);
 }
 
 function toRow(headers, record) {

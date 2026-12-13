@@ -1,3 +1,7 @@
+import base64
+
+import pytest
+
 from feaston.storage import TABLE_COLUMNS, ExcelStorage, GoogleSheetsStorage
 
 
@@ -7,12 +11,19 @@ class FakeAppsScript:
     def __init__(self, token="secret"):
         self.token = token
         self.tabs: dict[str, list[list[str]]] = {}
+        self.files: dict[str, tuple[str, str, bytes]] = {}
         self.calls = 0
 
     def __call__(self, url, payload):
         self.calls += 1
         if payload["token"] != self.token:
             return {"ok": False, "error": "unauthorized"}
+        if payload["action"] == "upload_image":
+            if payload["folder"] not in ("rooms", "products"):
+                return {"ok": False, "error": "unknown folder"}
+            file_id = f"id{len(self.files) + 1}"
+            self.files[file_id] = (payload["folder"], payload["filename"], base64.b64decode(payload["data"]))
+            return {"ok": True, "id": file_id, "url": f"https://drive.google.com/thumbnail?id={file_id}&sz=w1600"}
         table, action = payload["table"], payload["action"]
         if action == "read":
             if table not in self.tabs:
@@ -79,3 +90,22 @@ def test_read_falls_back_to_excel_when_network_fails(tmp_path):
 
     storage, _ = _sheets(tmp_path, script=down)
     assert storage.read_rows("products")[0]["name"] == "Pepper"
+
+
+def test_excel_save_image_writes_into_documents_images(tmp_path):
+    path = ExcelStorage(tmp_path).save_image("rooms", "room-1.png", "image/png", b"PNGDATA")
+    assert path == "rooms/room-1.png"
+    assert (tmp_path / "images" / "rooms" / "room-1.png").read_bytes() == b"PNGDATA"
+
+
+def test_sheets_save_image_uploads_to_drive_folder(tmp_path):
+    storage, script = _sheets(tmp_path)
+    url = storage.save_image("products", "product-1.jpg", "image/jpeg", b"JPEGDATA")
+    assert url.startswith("https://drive.google.com/thumbnail?id=")
+    assert list(script.files.values()) == [("products", "product-1.jpg", b"JPEGDATA")]
+
+
+def test_sheets_save_image_raises_on_failure(tmp_path):
+    storage, _ = _sheets(tmp_path, token="wrong")
+    with pytest.raises(RuntimeError):
+        storage.save_image("rooms", "room-1.png", "image/png", b"x")

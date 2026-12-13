@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import time
@@ -49,8 +50,14 @@ class ExcelStorage:
     def append_row(self, table: str, row: dict) -> None:
         append_row(self.path(table), TABLE_COLUMNS[table], row, table)
 
+    def save_image(self, folder: str, filename: str, mime_type: str, data: bytes) -> str:
+        target = self.directory / "images" / folder / filename
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        return f"{folder}/{filename}"
 
-def _http_post_json(url: str, payload: dict, timeout: float = 20) -> dict:
+
+def _http_post_json(url: str, payload: dict, timeout: float = 30) -> dict:
     req = urlrequest.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
@@ -114,3 +121,20 @@ class GoogleSheetsStorage:
         headers = TABLE_COLUMNS[table]
         self._cache.pop(table, None)
         self._call("append", table, headers=headers, row={h: _to_cell(row.get(h, "")) for h in headers})
+
+    def save_image(self, folder: str, filename: str, mime_type: str, data: bytes) -> str:
+        """Upload to Google Drive (FeastOn Images/<folder>/) and return a public image URL."""
+        result = self._transport(
+            self.script_url,
+            {
+                "token": self.token,
+                "action": "upload_image",
+                "folder": folder,
+                "filename": filename,
+                "mime_type": mime_type,
+                "data": base64.b64encode(data).decode("ascii"),
+            },
+        )
+        if not result.get("ok"):
+            raise RuntimeError(f"Google Drive upload failed: {result.get('error', 'unknown error')}")
+        return result["url"]

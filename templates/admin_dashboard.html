@@ -36,16 +36,15 @@
         {% endfor %}
       </nav>
 
-      <p class="helper">Data storage: <strong>{{ storage_label }}</strong></p>
+      <p class="helper">
+        Data storage: <strong>{{ storage_label }}</strong>
+        {% if storage_label == 'Google Sheets' %}| Photos: <strong>Google Drive</strong> (FeastOn Images folder){% endif %}
+      </p>
 
       {% if not data_writable %}
         <div class="feedback error">
           <p>{{ read_only_message }}</p>
           <p>New bookings and orders on the live site are not saved; they are only sent by email/SMS notification.</p>
-        </div>
-      {% elif not files_writable and active_tab in ['photos', 'products'] %}
-        <div class="feedback error">
-          <p>{{ image_upload_message }}</p>
         </div>
       {% endif %}
 
@@ -194,7 +193,7 @@
               <input type="text" name="caption" placeholder="Sunrise balcony suite" />
             </label>
             <label>
-              Room image (PNG/JPG/JPEG/WEBP)
+              Room image (PNG/JPG/JPEG/WEBP, max {{ max_image_mb }} MB)
               <input type="file" name="photo" accept=".png,.jpg,.jpeg,.webp" required />
             </label>
             <button type="submit">Upload room photo</button>
@@ -202,7 +201,7 @@
           <div class="admin-thumb-grid">
             {% for photo in room_photos %}
               <figure class="admin-thumb">
-                <img src="{{ url_for('media', filename=photo.image_path) }}" alt="{{ photo.caption }}" />
+                <img src="{{ photo.image_path|image_url }}" alt="{{ photo.caption }}" />
                 <figcaption>{{ photo.caption }}</figcaption>
               </figure>
             {% else %}
@@ -245,7 +244,7 @@
               <input type="text" name="description" placeholder="Local artisan made product" />
             </label>
             <label>
-              Product image (optional)
+              Product image (optional, max {{ max_image_mb }} MB)
               <input type="file" name="photo" accept=".png,.jpg,.jpeg,.webp" />
             </label>
             <button type="submit">Add product</button>
@@ -265,7 +264,7 @@
               </div>
               <div class="admin-product-photo">
                 {% if product.image_path %}
-                  <img src="{{ url_for('media', filename=product.image_path) }}" alt="{{ product.name }}" />
+                  <img src="{{ product.image_path|image_url }}" alt="{{ product.name }}" />
                 {% else %}
                   <div class="product-fallback small">No Image</div>
                 {% endif %}
