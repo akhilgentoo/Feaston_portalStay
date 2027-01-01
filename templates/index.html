@@ -47,14 +47,39 @@
             <span>Nature Calm</span>
             <span>Local Kerala Flavors</span>
           </div>
-          <div class="stat-row">
-            <div>
-              <p class="stat-value">INR 3,500</p>
-              <p class="stat-label">Per night / room</p>
+          <div class="room-cards-row">
+            <div class="room-card">
+              <p class="room-card-label">Room A — AC Room</p>
+              <p class="room-card-price">INR 3,500 <span>/ night</span></p>
+              <ul class="room-card-features">
+                <li>Air-conditioned room</li>
+                <li>Attached bathroom</li>
+                <li>2–4 guests</li>
+              </ul>
             </div>
+            <div class="room-card room-card-premium">
+              <p class="room-card-label">Room B — Full 1 BHK</p>
+              <p class="room-card-price">INR 4,999 <span>/ night</span></p>
+              <ul class="room-card-features">
+                <li>Fully furnished 1 BHK</li>
+                <li>Private kitchen</li>
+                <li>Attached bathroom</li>
+                <li>2–4 guests</li>
+              </ul>
+            </div>
+          </div>
+          <p class="room-photo-note">
+            &#128247; Need dedicated room photos?
+            <a href="https://wa.me/919895577500?text=Hi%2C+I%27d+like+to+see+room+photos+for+FeastOn+Homestay" target="_blank" rel="noopener">WhatsApp Admin</a>
+          </p>
+          <div class="stat-row" style="margin-top:0.75rem;">
             <div>
               <p class="stat-value">2-4 Guests</p>
               <p class="stat-label">Per booking</p>
+            </div>
+            <div>
+              <p class="stat-value">2 Rooms</p>
+              <p class="stat-label">Available</p>
             </div>
             <div>
               <p class="stat-value">2 Landmarks</p>
@@ -159,12 +184,16 @@
             {% endfor %}
           {% else %}
             <article class="gallery-card placeholder">
-              <div class="gallery-fallback">FeastOn</div>
-              <p>Room photos will appear here once uploaded by admin.</p>
+              <div class="gallery-fallback">Room A</div>
+              <p>AC Room · Bathroom · INR 3,500/night</p>
             </article>
             <article class="gallery-card placeholder">
-              <div class="gallery-fallback">Stay</div>
-              <p>Login at admin page to add lively room visuals.</p>
+              <div class="gallery-fallback">Room B</div>
+              <p>1 BHK · Kitchen · Bathroom · INR 4,999/night</p>
+            </article>
+            <article class="gallery-card placeholder" style="display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0.4rem;">
+              <div class="gallery-fallback">&#128247;</div>
+              <p>Need photos? <a href="https://wa.me/919895577500?text=Hi%2C+I%27d+like+to+see+room+photos+for+FeastOn+Homestay" target="_blank" rel="noopener" style="color:#25d366;font-weight:600;">WhatsApp Admin</a></p>
             </article>
           {% endif %}
         </div>

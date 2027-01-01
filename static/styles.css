@@ -601,6 +601,77 @@ button:disabled {
   margin: 0.22rem 0;
 }
 
+/* ── Room type cards ──────────────────────────────────────── */
+.room-cards-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 1.1rem;
+}
+
+.room-card {
+  border: 1px solid rgba(240, 199, 94, 0.28);
+  border-radius: 14px;
+  padding: 0.85rem 0.9rem;
+  background: rgba(8, 25, 55, 0.72);
+}
+
+.room-card-premium {
+  border-color: rgba(240, 199, 94, 0.55);
+  background: rgba(12, 35, 75, 0.82);
+}
+
+.room-card-label {
+  margin: 0 0 0.3rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sand-100, #c8b97a);
+}
+
+.room-card-price {
+  margin: 0 0 0.55rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #ffcf66;
+}
+
+.room-card-price span {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: #c8b97a;
+}
+
+.room-card-features {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: rgba(255,255,255,0.75);
+  line-height: 1.6;
+}
+
+.room-card-features li::before {
+  content: "✓ ";
+  color: #ffcf66;
+}
+
+.room-photo-note {
+  margin: 0.6rem 0 0;
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.6);
+}
+
+.room-photo-note a {
+  color: #25d366;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.room-photo-note a:hover {
+  text-decoration: underline;
+}
+
 .room-gallery {
   margin-top: 1rem;
 }
