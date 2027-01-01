@@ -247,11 +247,20 @@
           </form>
           <div class="admin-thumb-grid">
             {% for photo in room_photos %}
-              <figure class="admin-thumb">
+              <figure class="admin-thumb" style="position:relative;">
                 <img src="{{ photo.image_path|image_url }}" alt="{{ photo.caption }}" />
                 <figcaption>
                   <strong>#{{ photo.sort_order or '–' }}</strong> {{ photo.caption }}
                 </figcaption>
+                <form method="post" action="{{ url_for('admin_delete_room_photo', photo_id=photo.id) }}"
+                      onsubmit="return confirm('Delete this photo? It will also be removed from Google Drive.');"
+                      style="position:absolute;top:6px;right:6px;margin:0;">
+                  <button type="submit"
+                          style="background:rgba(200,40,40,0.85);color:#fff;border:none;border-radius:8px;
+                                 padding:3px 9px;font-size:0.75rem;cursor:pointer;font-weight:600;">
+                    ✕ Delete
+                  </button>
+                </form>
               </figure>
             {% else %}
               <p class="helper">No room photos uploaded yet.</p>

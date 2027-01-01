@@ -835,6 +835,38 @@ def create_app() -> Flask:
         session["admin_notice"] = "Room photo added successfully."
         return redirect(url_for("admin_dashboard", tab="photos"))
 
+    @app.route("/admin/room-photo/<photo_id>/delete", methods=["POST"])
+    def admin_delete_room_photo(photo_id: str):
+        if not _is_admin_authenticated():
+            return redirect(url_for("admin_login"))
+
+        # Find the photo record to get its Drive file ID
+        photos = _load_room_photos()
+        target = next((p for p in photos if p.get("id") == photo_id), None)
+        if target is None:
+            session["admin_errors"] = ["Photo not found."]
+            return redirect(url_for("admin_dashboard", tab="photos"))
+
+        # Delete from Google Drive (extract file ID from URL like lh3.googleusercontent.com/d/<id>)
+        image_path = target.get("image_path", "")
+        if "lh3.googleusercontent.com/d/" in image_path:
+            file_id = image_path.split("/d/")[-1].split("?")[0]
+            try:
+                STORAGE.delete_file(file_id)
+            except Exception:
+                log.warning("Could not delete Drive file %s — removing record anyway", file_id)
+
+        # Remove from storage (Google Sheets row delete or Excel write_rows fallback)
+        try:
+            STORAGE.delete_row("room_photos", "id", photo_id)
+        except (AttributeError, RuntimeError):
+            # Fallback for ExcelStorage: filter out and rewrite
+            remaining = [p for p in photos if p.get("id") != photo_id]
+            _save_room_photos(remaining)
+
+        session["admin_notice"] = "Room photo deleted."
+        return redirect(url_for("admin_dashboard", tab="photos"))
+
     @app.route("/admin/product/add", methods=["POST"])
     def admin_add_product():
         if not _is_admin_authenticated():

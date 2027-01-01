@@ -177,3 +177,17 @@ class GoogleSheetsStorage:
         if not result.get("ok"):
             raise RuntimeError(f"Google Drive upload failed: {result.get('error', 'unknown error')}")
         return result["url"]
+
+    def delete_row(self, table: str, col: str, value: str) -> None:
+        """Delete the sheet row where `col` == `value`, then invalidate cache."""
+        self._cache.pop(table, None)
+        self._call("delete_row", table, col=col, value=value)
+
+    def delete_file(self, file_id: str) -> None:
+        """Move a Google Drive file to trash by its file ID."""
+        result = self._transport(
+            self.script_url,
+            {"token": self.token, "action": "delete_file", "file_id": file_id},
+        )
+        if not result.get("ok"):
+            raise RuntimeError(f"Google Drive delete failed: {result.get('error', 'unknown error')}")

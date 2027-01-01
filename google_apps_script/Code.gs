@@ -19,6 +19,9 @@ function doPost(e) {
   if (req.action === 'upload_image') {
     return reply(uploadImage(req));
   }
+  if (req.action === 'delete_file') {
+    return reply(deleteFile(req));
+  }
   if (TABLES.indexOf(req.table) === -1) {
     return reply({ ok: false, error: 'unknown table' });
   }
@@ -80,6 +83,23 @@ function doPost(e) {
       return reply({ ok: true });
     }
 
+    if (req.action === 'delete_row') {
+      // Delete a single row by matching column + value (e.g. id=room-abc123)
+      if (!sheet) return reply({ ok: false, error: 'sheet not found' });
+      const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0];
+      const colIndex = headers.indexOf(req.col);
+      if (colIndex === -1) return reply({ ok: false, error: 'column not found' });
+      const lastRow = sheet.getLastRow();
+      for (let i = 2; i <= lastRow; i++) {
+        const cell = sheet.getRange(i, colIndex + 1).getDisplayValue();
+        if (cell === req.value) {
+          sheet.deleteRow(i);
+          return reply({ ok: true });
+        }
+      }
+      return reply({ ok: false, error: 'row not found' });
+    }
+
     return reply({ ok: false, error: 'unknown action' });
   } finally {
     lock.releaseLock();
@@ -95,6 +115,17 @@ function uploadImage(req) {
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   const id = file.getId();
   return { ok: true, id: id, url: 'https://lh3.googleusercontent.com/d/' + id };
+}
+
+// Deletes a file from Google Drive by its file ID.
+function deleteFile(req) {
+  if (!req.file_id) return { ok: false, error: 'missing file_id' };
+  try {
+    DriveApp.getFileById(req.file_id).setTrashed(true);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
 }
 
 function childFolder(parent, name) {
