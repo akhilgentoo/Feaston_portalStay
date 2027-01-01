@@ -15,7 +15,7 @@ log = logging.getLogger(__name__)
 
 TABLE_COLUMNS: dict[str, list[str]] = {
     "products": ["id", "name", "category", "unit_price", "unit_label", "description", "image_path"],
-    "room_photos": ["id", "caption", "image_path", "uploaded_at_utc"],
+    "room_photos": ["id", "caption", "image_path", "uploaded_at_utc", "sort_order"],
     "bookings": [
         "submitted_at_utc", "checkin", "checkout", "days", "people", "group_type", "adults", "children", "infants",
         "resident_status", "primary_name", "second_name", "notification_method", "contact_email",

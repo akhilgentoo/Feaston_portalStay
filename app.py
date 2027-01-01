@@ -105,7 +105,12 @@ def _save_products(products: list[Product]) -> None:
 
 
 def _load_room_photos() -> list[dict]:
-    return [row for row in STORAGE.read_rows("room_photos") if row.get("image_path")]
+    photos = [row for row in STORAGE.read_rows("room_photos") if row.get("image_path")]
+    try:
+        photos.sort(key=lambda r: int(r.get("sort_order") or 99))
+    except (TypeError, ValueError):
+        pass
+    return photos
 
 
 def _save_room_photos(photos: list[dict]) -> None:
@@ -804,6 +809,10 @@ def create_app() -> Flask:
             return blocked
 
         caption = _clean(request.form.get("caption"))
+        try:
+            sort_order = int(request.form.get("sort_order") or 99)
+        except ValueError:
+            sort_order = 99
         photo = request.files.get("photo")
         try:
             image_path = _save_uploaded_image(photo, "rooms", "room")
@@ -819,6 +828,7 @@ def create_app() -> Flask:
                 "caption": caption or "FeastOn Room",
                 "image_path": image_path,
                 "uploaded_at_utc": datetime.now(timezone.utc).isoformat(),
+                "sort_order": sort_order,
             },
         )
         _save_room_photos(room_photos)

@@ -224,11 +224,21 @@
         <article class="panel admin-card">
           <p class="eyebrow">Room Photo Upload</p>
           <h2>Add room visuals</h2>
+          <p class="helper" style="margin-bottom:0.6rem;">
+            Set <strong>Display Order</strong> to control photo sequence on the homepage.<br>
+            Order: 1 = Bedroom 1, 2 = Bedroom 2, 3 = Hall, 4 = Dining, 5 = Kitchen, 6 = Washroom, etc.
+          </p>
           <form method="post" action="{{ url_for('admin_add_room_photo') }}" enctype="multipart/form-data">
-            <label>
-              Caption
-              <input type="text" name="caption" placeholder="Sunrise balcony suite" />
-            </label>
+            <div class="inline-grid">
+              <label>
+                Caption
+                <input type="text" name="caption" placeholder="e.g. Bedroom 1" />
+              </label>
+              <label>
+                Display Order #
+                <input type="number" name="sort_order" min="1" max="99" value="1" style="width:100%;" />
+              </label>
+            </div>
             <label>
               Room image (PNG/JPG/JPEG/WEBP, max {{ max_image_mb }} MB)
               <input type="file" name="photo" accept=".png,.jpg,.jpeg,.webp" required />
@@ -239,7 +249,9 @@
             {% for photo in room_photos %}
               <figure class="admin-thumb">
                 <img src="{{ photo.image_path|image_url }}" alt="{{ photo.caption }}" />
-                <figcaption>{{ photo.caption }}</figcaption>
+                <figcaption>
+                  <strong>#{{ photo.sort_order or '–' }}</strong> {{ photo.caption }}
+                </figcaption>
               </figure>
             {% else %}
               <p class="helper">No room photos uploaded yet.</p>
