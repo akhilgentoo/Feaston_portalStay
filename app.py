@@ -856,13 +856,7 @@ def create_app() -> Flask:
             except Exception:
                 log.warning("Could not delete Drive file %s — removing record anyway", file_id)
 
-        # Remove from storage (Google Sheets row delete or Excel write_rows fallback)
-        try:
-            STORAGE.delete_row("room_photos", "id", photo_id)
-        except (AttributeError, RuntimeError):
-            # Fallback for ExcelStorage: filter out and rewrite
-            remaining = [p for p in photos if p.get("id") != photo_id]
-            _save_room_photos(remaining)
+        STORAGE.delete_row("room_photos", "id", photo_id)
 
         session["admin_notice"] = "Room photo deleted."
         return redirect(url_for("admin_dashboard", tab="photos"))
@@ -945,6 +939,56 @@ def create_app() -> Flask:
 
         _save_products(products)
         session["admin_notice"] = "Product image updated."
+        return redirect(url_for("admin_dashboard", tab="products"))
+
+    @app.route("/admin/product/<product_id>/photo/delete", methods=["POST"])
+    def admin_delete_product_photo(product_id: str):
+        """Remove only the image from a product (keeps the product itself)."""
+        if not _is_admin_authenticated():
+            return redirect(url_for("admin_login"))
+
+        products = _load_products()
+        for product in products:
+            if product.id == product_id:
+                image_path = product.image_path or ""
+                if "lh3.googleusercontent.com/d/" in image_path:
+                    file_id = image_path.split("/d/")[-1].split("?")[0]
+                    try:
+                        STORAGE.delete_file(file_id)
+                    except Exception:
+                        log.warning("Could not delete Drive file %s", file_id)
+                product.image_path = ""
+                _save_products(products)
+                session["admin_notice"] = f"Photo removed from '{product.name}'."
+                return redirect(url_for("admin_dashboard", tab="products"))
+
+        session["admin_errors"] = ["Product not found."]
+        return redirect(url_for("admin_dashboard", tab="products"))
+
+    @app.route("/admin/product/<product_id>/delete", methods=["POST"])
+    def admin_delete_product(product_id: str):
+        """Delete a product entirely (Drive image + Sheets row)."""
+        if not _is_admin_authenticated():
+            return redirect(url_for("admin_login"))
+
+        products = _load_products()
+        target = next((p for p in products if p.id == product_id), None)
+        if target is None:
+            session["admin_errors"] = ["Product not found."]
+            return redirect(url_for("admin_dashboard", tab="products"))
+
+        # Delete Drive image if present
+        image_path = target.image_path or ""
+        if "lh3.googleusercontent.com/d/" in image_path:
+            file_id = image_path.split("/d/")[-1].split("?")[0]
+            try:
+                STORAGE.delete_file(file_id)
+            except Exception:
+                log.warning("Could not delete Drive file %s", file_id)
+
+        STORAGE.delete_row("products", "id", product_id)
+
+        session["admin_notice"] = f"Product '{target.name}' deleted."
         return redirect(url_for("admin_dashboard", tab="products"))
 
     @app.route("/guest-documents", methods=["GET", "POST"])

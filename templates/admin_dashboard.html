@@ -339,6 +339,28 @@
                 </label>
                 <button type="submit">Update photo</button>
               </form>
+              <div style="display:flex;gap:0.5rem;margin-top:0.4rem;">
+                {% if product.image_path %}
+                  <form method="post"
+                        action="{{ url_for('admin_delete_product_photo', product_id=product.id) }}"
+                        onsubmit="return confirm('Remove photo from {{ product.name }}? The product stays.');">
+                    <button type="submit"
+                            style="background:rgba(180,100,0,0.85);color:#fff;border:none;border-radius:8px;
+                                   padding:4px 10px;font-size:0.75rem;cursor:pointer;font-weight:600;">
+                      ✕ Remove Photo
+                    </button>
+                  </form>
+                {% endif %}
+                <form method="post"
+                      action="{{ url_for('admin_delete_product', product_id=product.id) }}"
+                      onsubmit="return confirm('Delete product {{ product.name }} entirely? This cannot be undone.');">
+                  <button type="submit"
+                          style="background:rgba(200,40,40,0.85);color:#fff;border:none;border-radius:8px;
+                                 padding:4px 10px;font-size:0.75rem;cursor:pointer;font-weight:600;">
+                    ✕ Delete Product
+                  </button>
+                </form>
+              </div>
             </article>
           {% endfor %}
         </div>

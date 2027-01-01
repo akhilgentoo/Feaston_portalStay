@@ -62,6 +62,14 @@ class ExcelStorage:
                 all_cols.append(col)
             write_rows(self.path(table), all_cols, rows, table)
 
+    def delete_row(self, table: str, col: str, value: str) -> None:
+        rows = read_rows(self.path(table))
+        remaining = [r for r in rows if str(r.get(col, "")) != str(value)]
+        write_rows(self.path(table), TABLE_COLUMNS[table], remaining, table)
+
+    def delete_file(self, file_id: str) -> None:  # noqa: ARG002
+        pass  # Local files are referenced by relative path, nothing to delete here
+
     def save_image(self, folder: str, filename: str, mime_type: str, data: bytes) -> str:
         target = self.directory / "images" / folder / filename
         target.parent.mkdir(parents=True, exist_ok=True)
